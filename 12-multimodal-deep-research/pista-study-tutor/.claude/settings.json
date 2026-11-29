@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Bash(*run_real_research*)",
+      "Read(./research_runs/run.lock)",
+      "Edit(./research_runs/run.lock)",
+      "Read(./.env)",
+      "Read(./data/private/**)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(*scripts/feasibility/*)",
+      "Bash(*smoke_*)",
+      "Bash(*run_cli*)",
+      "Bash(*run_evidence*)"
+    ]
+  }
+}

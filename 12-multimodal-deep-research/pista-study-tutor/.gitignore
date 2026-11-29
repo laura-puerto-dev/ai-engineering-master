@@ -1,0 +1,23 @@
+# Pista — never committed
+
+# Secrets
+.env
+
+# Private use: real inputs, outputs, checkpoints, temp files
+data/private/
+
+# Demo state (regenerated locally)
+data/demo/*
+!data/demo/README.md
+
+# SQLite checkpoints and their auxiliary files
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+
+# Real research run lock (local only; the published result is committed)
+research_runs/run.lock
+
+# Personal Claude Code settings
+.claude/settings.local.json

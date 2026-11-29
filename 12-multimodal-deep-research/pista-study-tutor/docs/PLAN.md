@@ -19,11 +19,13 @@
 
 ## Phase 0 — Feasibility (1–1.5 h active)
 
-- [ ] 👤 Re-check the Gemini API terms and decide the tier (brief, section 4)
+- [ ] 👤 Re-check the Gemini API terms and decide the tier for this project's own (synthetic-data) real API calls (brief, section 4)
 - [ ] 👤 Approve real smoke calls for this phase
 - [ ] Throwaway script in `scripts/feasibility/`: image + audio in one call with `MULTIMODAL_MODEL_ID` → text (R03, R04)
 - [ ] Throwaway script in `scripts/feasibility/`: text → audio with `TTS_MODEL_ID`, saved as a playable `.wav`; list Spanish voices (R06)
 - [ ] Deep Research from documentation only, **without starting a research task**: SDK version, method signatures, documented states, result and source format, published cost and duration (R12–R15)
+- [ ] Document, as a **dated reference only** (not activated in this project), the provider conditions/costs/requirements a future real (non-synthetic) use would need to satisfy (brief, section 4)
+- [ ] Estimate the cost of one real Deep Research run from published pricing; separately check whether the Interactions API exposes any real spend-control mechanism (cancellation, budget/quota caps), distinct from the client's polling limits (`MAX_POLL_ATTEMPTS`/`MAX_POLL_SECONDS`), which only bound the client's wait and do not cancel the task or cap its cost — feeds the F4 authorization decision (brief, section 9)
 - [ ] Provisional polling values chosen and justified
 - [ ] Items that need a real run listed as [VERIFY F4]
 - [ ] Scripts use inline dependency metadata (PEP 723), run with `uv run`; no quality tooling required in this phase
@@ -97,15 +99,7 @@
 - [ ] Root README table updated
 - [ ] 👤 Human review and submission
 
-## Phase 6 — Local web *(post-delivery)*
-
-- [ ] FastAPI + HTML/JS with no build step, localhost only, for the adult user
-- [ ] Upload a page photo, record a question in the browser, listen to the reply
-- [ ] 👤 Real (non-synthetic) use only after the section 4 prerequisite is met
-
-## Phase 7 — Optional O2 *(only if time allows)*
-
-- [ ] `interrupt` + resume instead of the polling loop, with the same `interaction_id`
+Local web and O2 (section 3 of the brief) are possible evolutions of a separate, later project, not phases of this plan.
 
 ---
 
@@ -120,3 +114,4 @@ One line per closed phase or relevant change (date · what · why).
 - 2026-11-29 · Decided: on explicit request, the parent gets the solution after the hint, clearly labelled.
 - 2026-11-29 · Second review: lock split into start/resume, replay without API calls, per-turn state reset, spoken summary addressed to the parent, F3 research stub, evaluation adapted to adults.
 - 2026-11-29 · Final coherence fixes; design phase closed.
+- 2026-11-29 · Brief contrasted against the official assignment (no discrepancies) and against `05-langgraph`/`policy-consultant` for reusable patterns. Four decisions closed: `config.py` uses pydantic-settings; the real research run has no fixed program budget, so F0 documents pricing, a cost estimate and real spend-control mechanisms (distinct from client polling limits) for the F4 authorization decision; the six coaching evaluation cases are documented in a single Markdown with a fixed field structure; this deliverable is synthetic-only and finished at Phase 5 — Phases 6–7 (local web, O2) move out of this project's commitment, documented only as possible evolutions of a separate future project whose own architecture is not designed here.

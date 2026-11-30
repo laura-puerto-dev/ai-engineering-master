@@ -26,22 +26,22 @@ A parent is helping a 12–13-year-old (1º ESO) with homework and does not know
 
 ## 2. Assignment requirements (checklist)
 
-Requirements are taken unchanged from the assignment. Each has an ID and the evidence that will prove it; this table drives the final traceability review.
+Requirements are taken from the assignment. Each has an ID and the evidence that will prove it; this table drives the final traceability review. R06 and R12 carry a documented provider adaptation (section 6.7/6.6, `docs/feasibility.md`) — the capability each requirement asks for is still demonstrated, against a different provider than the assignment names.
 
 | ID | Requirement | Planned evidence |
 |---|---|---|
 | R01 | Assistant built with LangGraph | `src/pista/graph.py` + diagram in README |
 | R02 | A single fictional case; a terminal or notebook is enough | `scripts/run_cli.py`, scenario in section 1 |
-| R03 | Understand a synthetic image with `MULTIMODAL_MODEL_ID` (ref. Gemini 3.8 Flash) | Extracted page text in `evidence/` |
+| R03 | Understand a synthetic image with `MULTIMODAL_MODEL_ID` | Extracted page text in `evidence/`; model confirmed in F0 (`docs/feasibility.md` §3) |
 | R04 | Understand an audio clip ≤ 30 s (may be synthesized) | Transcript in `evidence/`; duration check in `ingest` |
-| R05 | One reply that uses information from **both** | Demo turn in `evidence/` drawing on page and question |
-| R06 | A reply of ≤ 3 sentences converted to audio with `TTS_MODEL_ID` (ref. Gemini 3.8 Flash-Lite TTS) | `evidence/audio/*.wav` + sentence-limit test |
+| R05 | One reply that uses information from **both** | Demo turn in `evidence/` drawing on page and question; single-call feasibility confirmed in F0 (`docs/feasibility.md` §5) |
+| R06 | A reply of ≤ 3 sentences converted to audio with `TTS_MODEL_ID` | `evidence/audio/*.wav` + sentence-limit test; provider adapted in F0 — section 6.7, `docs/feasibility.md` §2–3 |
 | R07 | Configured via `MULTIMODAL_MODEL_ID` and `TTS_MODEL_ID`; no private data | `.env.example`, `config.py` |
 | R08 | Checkpointer + a different `thread_id` per conversation; two conversations without mixing data | Two-thread transcript in `evidence/` + isolation tests |
 | R09 | State stores extracted text and file references, never binaries or base64 | Checkpoint inspection test + state dump in `evidence/` |
 | R10 | Small, read-only tool that validates its arguments | `tools.py` (`get_exam`) + validation tests |
 | R11 | Graph decides between: answer directly / use the tool / start research | Structured-output router + code-side authorization + tests + three demo turns |
-| R12 | Gemini Deep Research via the Interactions API, `DEEP_RESEARCH_AGENT_ID` (ref. `deep-research-preview-04-2026`), using `GEMINI_API_KEY` (not Google Cloud credentials) | `research.py`, `.env.example` |
+| R12 | Deep Research with background execution, a persisted task id, bounded polling and completed/failed/timeout outcomes | `research.py`, `.env.example`; provider adapted in F0 from Gemini's Interactions API to OpenAI's Responses API — section 6.6, `docs/feasibility.md` §6–8 |
 | R13 | One node starts the task with `background=True` and stores the `interaction_id` | `start_research` node + test |
 | R14 | Another node polls status with a max number of attempts and max time; reuses the same id, never creates another research task | `poll_research` node + "same id" test |
 | R15 | Handles completion, failure and timeout; stopping polling ≠ cancelling | Tests for all three paths with a fake client + explicit note in README |
@@ -93,7 +93,7 @@ Gemini API terms reviewed on 2026-11-29 ([source](https://ai.google.dev/gemini-a
 - Users must be 18 or older, and API clients may not be directed at or likely to be accessed by people under 18. **This is why Pista is designed for parents, not students.**
 - Unpaid quota: inputs and outputs may be used to improve Google's products and may be read by human reviewers.
 - Paid quota: prompts and responses are not used to improve products; they are logged for a limited time for abuse detection and legal requirements.
-- In the EEA, only paid services may be used when making an API client available to users.
+- Two distinct EEA/Switzerland/UK clauses: (a) if the developer is personally located there, Google's paid-tier data-handling terms apply to all calls, free or paid; (b) only paid services may be used when making an API Client available to *third-party users* there. This project's solo local use is judged, reasonedly but not with legal certainty, to fall under (a) but not (b) — full citation and reasoning in `docs/feasibility.md` §1.
 
 Rules that follow:
 1. **Two different things are at play.** This project's own real API calls — feasibility checks, smoke tests, the terminal demo, the one real research run — use only synthetic inputs, but they are real calls to the provider and its terms apply regardless; the tier decision for those calls is made in Phase 0. Separately, **any future real (non-synthetic) use is a prerequisite this project documents but never activates:** it would require re-checking the current terms and using the paid tier. Phase 0 records the terms and published costs in force **as a dated reference** (with the date they were checked) for a possible future, separate project (section 3); that future project must re-check them again before using real data, not assume they are still valid. This academic deliverable stays a synthetic demo, finished at Phase 5, and never reaches that point.
@@ -283,20 +283,22 @@ Turn behaviour:
 
 ### 6.6 Deep Research
 
-- Behind a `ResearchClient` protocol (`start`, `get`). Implementations: `GeminiInteractionsClient` (real) and `FakeResearchClient` (tests only: completes, fails, never finishes, raises an ambiguous error on start).
+**Provider: OpenAI Responses API** (`background=true` + the `web_search` tool over a general-purpose reasoning model), adapted in Phase 0 from R12's original Gemini Interactions API reference. Full rationale, sources and the empirical findings that drove this decision are in `docs/feasibility.md` §6–§8 — a justified technical adaptation, not an unmet requirement; the architectural shape is unchanged regardless of provider: background start, persisted id, bounded resumable polling, terminal outcomes (R13–R15).
+
+- Behind a `ResearchClient` protocol (`start`, `get`). Implementations: `OpenAIResearchClient` (real) and `FakeResearchClient` (tests only: completes, fails, never finishes, raises an ambiguous error on start, covers `cancel()`). The real `cancel()` is never exercised against the single real run — cancelling it just to test cancellation would waste the one allowed run (R17). **Note:** the fakes verify how *our code* reacts to each outcome, not the real provider's actual behaviour — real behaviour is only confirmable via `[VERIFY F4]`.
 - **Replay mode** (the only mode inside a conversation) makes **no Deep Research API calls**. It reads the published result in `research_runs/` and shows *"Result from a previous run (date, interaction_id)"*.
     - No saved result: an explicit message that no research result is available yet; never a fallback to `live`.
     - A research request on another topic: Pista explains that this demo holds one research run and names its topic. No topic matching beyond that.
 - **Single real run, enforced by code** (`scripts/run_real_research.py`, which requires explicit human approval and manual execution). Two commands, one lock (`research_runs/run.lock`, never committed):
     - **`start`**
         1. Create the lock atomically (exclusive create, e.g. `open(path, "x")`) with status `starting`. If it already exists, in any state, refuse: no second start is ever possible. There is no override flag.
-        2. Call the API with `background=True`; write the `interaction_id` to the lock immediately, before polling.
+        2. Call the Responses API with `background=True` and the SDK's own automatic retries disabled (`max_retries=0` — the run lock alone does not stop the SDK retrying internally on transient errors); write the response id to the lock immediately, before polling (state field currently named `interaction_id`, inherited from the original Gemini terminology — revisit the name in Phase 3/4 when `state.py` is designed, not urgent for F0).
         3. If start fails ambiguously (timeout, connection reset: the remote task may exist), set `starting_unknown`, do not retry, and stop for human review.
     - **`resume`**
-        1. Requires a lock with a valid `interaction_id`; otherwise refuse.
-        2. Polls that same id within the limits; a timed-out run is resumed this way, never restarted.
+        1. Requires a lock with a valid response id; otherwise refuse.
+        2. Polls that same id within the limits (`responses.retrieve(id)`); a timed-out run is resumed this way, never restarted.
     - On completion, save report, sources, duration and any available cost data as the published result in `research_runs/`.
-- Stopping polling does not cancel the remote operation.
+- Stopping polling does not cancel the remote operation. `cancel(id)` exists but only stops a run already in progress — it is **not** a pre-emptive spend cap (see `docs/feasibility.md` §10 for the full spend-control comparison and what's still `[VERIFY F4]`, including the account-level hard spend limit, which is documented but not yet verified against this project's account).
 - The lock protects one local installation. It is not a global guarantee across machines or clones; the single-run rule across those relies on human approval.
 - **Research reply in a conversation:**
     - `completed`: `answer` summarises the stored report for the parent, citing its sources; `spoken_summary` is generated from that summary, under the same ≤ 3-sentence rule.
@@ -305,14 +307,17 @@ Turn behaviour:
   > Investigate evidence-based tutoring strategies for students aged 12–13 that adults can apply when helping with homework, focusing on guided learning without directly providing exercise solutions. Analyze progressive hints, Socratic questioning, instructional scaffolding, retrieval practice and cognitive load management. Identify which strategies an AI assistant that coaches parents can apply, their limitations and practical recommendations. Prioritize peer-reviewed studies, systematic reviews and reliable educational sources. Include references and distinguish evidence-backed findings from inferred recommendations.
 - The findings are used to review the coaching rules (section 5). They are not evidence that Pista improves learning; that would need a different evaluation.
 - Phase 0 scripts run before the uv project exists (Phase 1): each declares its own dependencies with inline script metadata (PEP 723) and runs with `uv run scripts/feasibility/<script>.py`.
-- **[VERIFY F0]** From documentation only (no real run): SDK version and method signatures, documented states, result and source format, published information on cost and duration, provisional polling values.
-- **[VERIFY F4]** Real duration, real cost and actual result shape.
+- **[VERIFY F0]** resolved in `docs/feasibility.md` §6–§11.
+- **[VERIFY F4]** full list in `docs/feasibility.md` §12: real duration, real cost, actual result shape, whether `max_tool_calls` and the account hard spend limit behave as documented, `cancel()` in practice.
 
 ### 6.7 TTS
 
+**Provider: OpenAI `gpt-4o-mini-tts`**, adapted in Phase 0 from R06's Gemini TTS reference — no TTS-capable model is available for this project's Gemini API key (`docs/feasibility.md` §2–§3). Gemini stays in use for multimodal understanding, unaffected (section 6.6's adaptation only concerns Deep Research).
+
 - `coach` produces `answer` (full text) and `spoken_summary` (≤ 3 sentences; if longer, retry once, then truncate by sentence). The research branch follows section 6.6.
-- `tts` writes a `.wav` under the current storage root (`data/demo/outputs/` or `data/private/outputs/`) and stores only the path.
-- **[VERIFY F0]** Output format (e.g. raw PCM to wrap as WAV) and available Spanish voices.
+- `tts` writes a `.wav` under the current storage root (`data/demo/outputs/` or `data/private/outputs/`) and stores only the path. Output format confirmed in F0: `response_format="wav"` returns a ready-to-play file directly (no manual PCM wrapping needed) — but see `docs/feasibility.md` §5 for a header caveat that affects how audio duration must be computed.
+- Voice: `alloy`, chosen in F0 after listening to three candidates (`docs/feasibility.md` §5). Configurable via `TTS_VOICE`.
+- F2: if the selected model/voice supports style instructions, request Spanish (Spain) with a natural, warm, calm tone.
 
 ### 6.8 Failure handling
 
@@ -327,13 +332,15 @@ Turn behaviour:
 ### 6.9 Configuration (`.env.example`)
 
 ```
-GEMINI_API_KEY=
-MULTIMODAL_MODEL_ID=          # ref. Gemini 3.8 Flash   [VERIFY F0: exact id]
-TTS_MODEL_ID=                 # ref. Gemini 3.8 Flash-Lite TTS
-DEEP_RESEARCH_AGENT_ID=deep-research-preview-04-2026
+GEMINI_API_KEY=                # multimodal only (free tier); confirmed real with a smoke call in F0
+MULTIMODAL_MODEL_ID=gemini-3.8-flash            # confirmed in F0 (client.models.list() + a real call)
+OPENAI_API_KEY=                 # TTS (section 6.7) + Deep Research (section 6.6)
+TTS_MODEL_ID=gpt-4o-mini-tts    # confirmed in F0 — docs/feasibility.md §3
+TTS_VOICE=alloy                 # chosen in F0 after listening to candidates — docs/feasibility.md §5
+RESEARCH_MODEL_ID=              # OpenAI reasoning model used for the research pattern; set in F0/F1, expect this to change over time (see docs/feasibility.md)
 POLL_INTERVAL_S=30            # provisional, set in F0
-MAX_POLL_ATTEMPTS=20          # provisional, set in F0
-MAX_POLL_SECONDS=900          # provisional, set in F0
+MAX_POLL_ATTEMPTS=20          # provisional, set in F0 — stop on whichever of this or MAX_POLL_SECONDS triggers first
+MAX_POLL_SECONDS=900          # provisional, set in F0 — a real bound once request latency is counted, not redundant (docs/feasibility.md §11)
 MAX_QUESTIONS_PER_SESSION=20
 STORAGE_ROOT=data/demo
 ```
@@ -353,7 +360,7 @@ STORAGE_ROOT=data/demo
 ├── src/pista/
 │   ├── config.py   state.py   prompts.py   validation.py
 │   ├── multimodal.py           ← understand (protocol + Gemini client)
-│   ├── tts.py                  ← protocol + Gemini client + WAV writing
+│   ├── tts.py                  ← protocol + OpenAI client (adapted from Gemini, section 6.7) + WAV writing
 │   ├── tools.py                ← get_exam
 │   ├── research.py             ← protocol, real client, run lock, replay
 │   └── graph.py                ← nodes, router, authorize, checkpointer
@@ -446,7 +453,7 @@ Results are documented as they are, including failures and limitations.
 | Risk | Mitigation |
 |---|---|
 | Burning the single real research run | Fakes first; atomic lock created before the API call; no override flag; no retry on ambiguous start; assistant permission rules as an extra layer only |
-| Real research run costs more than expected (no fixed budget from the program) | F0 documents published per-task pricing and a cost estimate, and separately checks whether the Interactions API exposes any real spend-control mechanism (e.g. cancellation, budget/quota caps) — distinct from the client's polling limits (`MAX_POLL_ATTEMPTS`/`MAX_POLL_SECONDS`), which only bound how long the client waits and do not cancel the remote task or cap its cost. The no-auto-retry-on-`start` rule guards against creating a second paid task. The F4 human authorization decision is made with the cost estimate and whatever real spend-control mechanisms F0 found. |
+| Real research run costs more than expected (no fixed budget from the program) | Cost estimate and spend-control mechanisms documented in `docs/feasibility.md` §9–§10 (distinct from the client's polling limits, which only bound how long the client waits, not cost); the account-level hard spend limit is verified for real before F4 relies on it, not assumed from documentation. `max_retries=0` on `start` plus the no-retry-on-ambiguous-start rule guard against creating a second paid task. |
 | Research takes longer than the polling limits | `timed_out` keeps the id; `resume` polls the id from the lock |
 | The model volunteers the solution | Coaching rules + evaluation cases |
 | Content in a page or audio manipulates the assistant | Treated as data; authorization in code; robustness evaluation case |
@@ -465,6 +472,6 @@ Results are documented as they are, including failures and limitations.
 - [x] Coaching evaluation artifacts: a single hand-reviewed Markdown document with the section-8 structure (ID, input, expected behavior, actual response, evaluation criteria, result, notes, model, prompt version); cases defined in Phase 3, results reviewed in Phase 5.
 - [x] Real Deep Research run has no fixed budget cap from the program; F0 documents pricing, a cost estimate and any real spend-control mechanisms (distinct from client polling limits); F4 authorization uses that estimate (section 9).
 - [x] This academic deliverable is synthetic-only and finished at Phase 5; any future real use is a separate, later project forked from this implementation. Phases 6–7 are possible evolutions of that future project only (sections 3, 7); its own architecture (including any local web UI) is not designed here. Conditions and prices documented in F0 are a dated reference and must be re-checked before that future use, not assumed still valid.
-- [ ] Product language and TTS voice: Spanish (Spain) assumed; pick the voice in F0.
-- [ ] One or two multimodal calls in `understand`. Assumption: one call with structured output; confirm quality in F0.
+- [x] Product language: Spanish (Spain). TTS voice: `alloy` (OpenAI `gpt-4o-mini-tts`), chosen in F0 (`docs/feasibility.md` §5).
+- [x] One multimodal call is enough in `understand` — confirmed in F0 (`docs/feasibility.md` §5).
 - [ ] Final research prompt text (human approval in F1).

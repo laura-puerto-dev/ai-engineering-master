@@ -21,3 +21,10 @@ research_runs/run.lock
 
 # Personal Claude Code settings
 .claude/settings.local.json
+
+# Throwaway Phase 0 feasibility smoke-test artifacts (never the real samples)
+scripts/feasibility/output/
+
+# Editor-only virtualenv for Pylance/IDE import resolution during Phase 0
+# (the real uv project with pyproject.toml is created in Phase 1)
+.venv/

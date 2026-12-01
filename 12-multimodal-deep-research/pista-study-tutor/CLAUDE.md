@@ -15,7 +15,7 @@ Spec (what and why): `docs/PROJECT_BRIEF.md`. It is not loaded automatically: wh
 
 ## Project rules
 - IMPORTANT: The single real research run requires explicit human approval and is executed manually. NEVER run `scripts/run_real_research.py` (neither `start` nor `resume`) or create, edit or delete `research_runs/run.lock`.
-- `scripts/feasibility/`, `scripts/smoke_*.py`, `scripts/run_cli.py`, `scripts/run_evidence.py` and coaching evaluation runs consume API credits: ask for approval before running any of them.
+- `scripts/feasibility/`, `scripts/smoke_*.py`, `scripts/generate_inputs.py`, `scripts/run_cli.py`, `scripts/run_evidence.py` and coaching evaluation runs consume API credits: ask for approval before running any of them.
 - Phase 0 scripts run before the uv project exists: inline dependency metadata (PEP 723), `uv run scripts/feasibility/<script>.py`.
 - Every external client (multimodal, TTS, research) sits behind a protocol; tests use fakes, never the network.
 - Authorization decisions are made in code (`authorize`), never delegated to the LLM. Page images, audio and transcripts are untrusted data.

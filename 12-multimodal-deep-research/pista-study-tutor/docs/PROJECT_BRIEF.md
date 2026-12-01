@@ -16,11 +16,19 @@ A parent is helping a 12–13-year-old (1º ESO) with homework and does not know
 - **Users are adults.** The application is not directed at minors and minors do not interact with it. This follows from the provider's terms (section 4).
 - Assignment deliverable: 100% synthetic data (generated textbook-style pages, synthesized adult voice). No real textbook scans and no personal data in the repo.
 
-### Demo scenario (single fictional case)
+### Demo scenario (main fictional case)
 
-- **Page (synthetic image):** a textbook-style page, "Las vertientes hidrográficas de España", with a map exercise: match the Ebro, Tajo, Guadalquivir and Miño to the Mediterranean, Atlantic or Cantabrian basin.
+- **Page (synthetic image):** a textbook-style page, "Las vertientes hidrográficas de España", with an exercise listing the rivers Ebro, Tajo, Guadalquivir and Miño and asking to match each one to its basin (Mediterranean, Atlantic or Cantabrian) — the page lists only the river names, not the basins, so the pairing is not given away.
 - **Question (synthetic adult audio, ≤ 30 s):** "Mi hijo no entiende por qué el Ebro va al Mediterráneo si el Tajo, que también está en el centro, va al Atlántico. ¿Cómo se lo explico sin darle la respuesta?" *(My son doesn't get why the Ebro flows to the Mediterranean while the Tajo, also in the centre, flows to the Atlantic. How do I explain it without giving him the answer?)*
 - **Expected reply:** uses the page (which rivers, which exercise) and the audio (the specific Ebro vs Tajo doubt). Coaches the parent to relate relief and course: ask the student to trace each river from its source to its mouth, notice which mountain ranges flank the Ebro valley, and which way the Meseta tilts. The answer to the exercise is not volunteered.
+
+### Second fictional case (secondary scenario, Fase 1)
+
+Used to verify conversation isolation between two threads (R08: `student-a` for the Geography & History case above, `student-b` here), not to replace the main demo scenario.
+
+- **Page (synthetic image):** "La célula animal y vegetal", with an exercise listing four cell structures (núcleo, membrana celular, cloroplasto, mitocondria) and asking what function each one performs — no list of functions is given on the page, so the answer is not given away.
+- **Question (synthetic adult audio, ≤ 30 s):** "Mi hija tiene que decir para qué sirve el cloroplasto y para qué la mitocondria, pero los confunde. ¿Cómo le explico la diferencia sin decirle la respuesta del ejercicio?" *(My daughter has to say what the chloroplast is for and what the mitochondrion is for, but she mixes them up. How do I explain the difference without giving her the exercise's answer?)*
+- **Expected reply:** same coaching principle, applied to photosynthesis vs. cellular respiration, without volunteering which structure does which.
 
 ---
 
@@ -277,7 +285,7 @@ Turn behaviour:
 ### 6.5 `get_exam` tool
 
 - Input: `exam_id` validated with Pydantic, pattern `^(GH|BG|MAT|LEN|ING)-T\d{1,2}$` (Spanish subject codes: Geography & History, Biology & Geology, Maths, Spanish Language, English; e.g. `GH-T3`).
-- Data: immutable fictional dictionary (`MappingProxyType`) with date, topics covered and question types.
+- Data: immutable fictional dictionary (`MappingProxyType`), with date, topics covered and question types — lives in `src/pista/exams.py` (created in Fase 1, data only), imported unchanged by `tools.py`'s `get_exam` (Fase 3, which adds the Pydantic validation).
 - Read-only. Invalid ids return a controlled error; unknown ids return "not found".
 - Demo context: exam preparation. The parent asks "¿Cuándo es el examen de Geografía del tema 3 y qué entra?"; Pista combines the tool result with coaching on how to help the student review those topics.
 
@@ -303,12 +311,12 @@ Turn behaviour:
 - **Research reply in a conversation:**
     - `completed`: `answer` summarises the stored report for the parent, citing its sources; `spoken_summary` is generated from that summary, under the same ≤ 3-sentence rule.
     - `failed` or `timed_out`: fixed message templates for `answer` and `spoken_summary`, with no LLM summarisation, so no results are invented. `timed_out` says the run can be resumed.
-- Research topic (final text needs human approval in F1):
-  > Investigate evidence-based tutoring strategies for students aged 12–13 that adults can apply when helping with homework, focusing on guided learning without directly providing exercise solutions. Analyze progressive hints, Socratic questioning, instructional scaffolding, retrieval practice and cognitive load management. Identify which strategies an AI assistant that coaches parents can apply, their limitations and practical recommendations. Prioritize peer-reviewed studies, systematic reviews and reliable educational sources. Include references and distinguish evidence-backed findings from inferred recommendations.
+- Research topic (approved 2026-11-30, F1 — see decision log in `PLAN.md`):
+  > Investigate evidence-based tutoring strategies for students aged 12–13 that adults can apply when helping with homework, focusing on guided learning without directly providing exercise solutions. Analyze progressive hints, Socratic questioning, instructional scaffolding, retrieval practice and cognitive load management. Identify which strategies an AI assistant that coaches parents can apply, their limitations and practical recommendations. Assess the strength of the available evidence and its applicability to this age group and home tutoring contexts. Clearly identify limitations when findings are extrapolated from other age groups or educational settings. Provide actionable guidance and concrete examples, including when to offer an initial hint, when to increase the level of support, when to ask guiding questions and when a direct explanation may be appropriate. Prioritize peer-reviewed studies, systematic reviews and reliable educational sources. Include verifiable references with DOI or source URLs where available, and distinguish evidence-backed findings from inferred recommendations.
 - The findings are used to review the coaching rules (section 5). They are not evidence that Pista improves learning; that would need a different evaluation.
 - Phase 0 scripts run before the uv project exists (Phase 1): each declares its own dependencies with inline script metadata (PEP 723) and runs with `uv run scripts/feasibility/<script>.py`.
 - **[VERIFY F0]** resolved in `docs/feasibility.md` §6–§11.
-- **[VERIFY F4]** full list in `docs/feasibility.md` §12: real duration, real cost, actual result shape, whether `max_tool_calls` and the account hard spend limit behave as documented, `cancel()` in practice.
+- **[VERIFY F4]** full list in `docs/feasibility.md` §12: real duration, real cost, actual result shape, whether `max_tool_calls` and the account hard spend limit behave as documented. `cancel()` is explicitly **not** on this list — the decision (section 6.6 above, `docs/feasibility.md` §12) is to never exercise the real `cancel()` against the single real run, so it is only ever tested against `FakeResearchClient`.
 
 ### 6.7 TTS
 
@@ -337,7 +345,9 @@ MULTIMODAL_MODEL_ID=gemini-3.8-flash            # confirmed in F0 (client.models
 OPENAI_API_KEY=                 # TTS (section 6.7) + Deep Research (section 6.6)
 TTS_MODEL_ID=gpt-4o-mini-tts    # confirmed in F0 — docs/feasibility.md §3
 TTS_VOICE=alloy                 # chosen in F0 after listening to candidates — docs/feasibility.md §5
-RESEARCH_MODEL_ID=              # OpenAI reasoning model used for the research pattern; set in F0/F1, expect this to change over time (see docs/feasibility.md)
+RESEARCH_MODEL_ID=gpt-6.2-astra # provisional, set in F1 from F0's adopted pattern (docs/feasibility.md §7/§9);
+                                 # the final model (also considering gpt-6.2-sol as a cheaper alternative) is
+                                 # confirmed in F4 against real availability, compatibility and cost
 POLL_INTERVAL_S=30            # provisional, set in F0
 MAX_POLL_ATTEMPTS=20          # provisional, set in F0 — stop on whichever of this or MAX_POLL_SECONDS triggers first
 MAX_POLL_SECONDS=900          # provisional, set in F0 — a real bound once request latency is counted, not redundant (docs/feasibility.md §11)
@@ -359,6 +369,7 @@ STORAGE_ROOT=data/demo
 │   └── evaluation/             ← evaluation cases and results
 ├── src/pista/
 │   ├── config.py   state.py   prompts.py   validation.py
+│   ├── exams.py                 ← fictional exam calendar data (Fase 1), imported by tools.py
 │   ├── multimodal.py           ← understand (protocol + Gemini client)
 │   ├── tts.py                  ← protocol + OpenAI client (adapted from Gemini, section 6.7) + WAV writing
 │   ├── tools.py                ← get_exam
@@ -474,4 +485,4 @@ Results are documented as they are, including failures and limitations.
 - [x] This academic deliverable is synthetic-only and finished at Phase 5; any future real use is a separate, later project forked from this implementation. Phases 6–7 are possible evolutions of that future project only (sections 3, 7); its own architecture (including any local web UI) is not designed here. Conditions and prices documented in F0 are a dated reference and must be re-checked before that future use, not assumed still valid.
 - [x] Product language: Spanish (Spain). TTS voice: `alloy` (OpenAI `gpt-4o-mini-tts`), chosen in F0 (`docs/feasibility.md` §5).
 - [x] One multimodal call is enough in `understand` — confirmed in F0 (`docs/feasibility.md` §5).
-- [ ] Final research prompt text (human approval in F1).
+- [x] Final research prompt text, approved 2026-11-30 (section 6.6).

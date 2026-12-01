@@ -11,10 +11,11 @@
 
 ## Current status
 
-- **Current phase:** 0 — Feasibility (closed, commit pending)
-- **Next step:** 👤 start Phase 1 — Skeleton and inputs, when authorized
+- **Current phase:** 1 — Skeleton and inputs (closed, commit pending)
+- **Next step:** 👤 start Phase 2 — Multimodal + TTS, when authorized
 - **Blockers:** none
-- **Decisions taken** (full rationale in `docs/feasibility.md`, provider adaptations also in `PROJECT_BRIEF.md` §6.6/§6.7): Deep Research and TTS use OpenAI (Responses API; `gpt-4o-mini-tts`, voice `alloy`) instead of Gemini — the project never activates Gemini billing, and Gemini's free tier either couldn't be confirmed to cover Deep Research or has no TTS model at all for this account. Multimodal understanding stays on Gemini's free tier (`gemini-3.8-flash`), confirmed working; one multimodal call is enough for `understand`.
+- **Decisions taken (F0)** (full rationale in `docs/feasibility.md`, provider adaptations also in `PROJECT_BRIEF.md` §6.6/§6.7): Deep Research and TTS use OpenAI (Responses API; `gpt-4o-mini-tts`, voice `alloy`) instead of Gemini — the project never activates Gemini billing, and Gemini's free tier either couldn't be confirmed to cover Deep Research or has no TTS model at all for this account. Multimodal understanding stays on Gemini's free tier (`gemini-3.8-flash`), confirmed working; one multimodal call is enough for `understand`.
+- **Decisions taken (F1)** (detail in `PROJECT_BRIEF.md` §1/§6.5/§6.6/§6.9, `scripts/assets/NOTICE.md`): `RESEARCH_MODEL_ID=gpt-6.2-astra` set as a provisional default — final model (also considering `gpt-6.2-sol`) confirmed in F4 against real availability/cost; fictional exam calendar lives in `src/pista/exams.py` (data only, imported unchanged by `tools.py` in F3); the Deep Research prompt is approved and fixed in brief §6.6; the second synthetic case (Biology & Geology) is approved as a secondary scenario to verify thread isolation (R08); `scripts/generate_inputs.py` bundles a licensed `DejaVuSans.ttf` (`scripts/assets/`) instead of guessing an OS font path, reuses the Fase 0 Geography audio unchanged, and only loads API credentials when the Biology audio actually needs to be synthesized.
 
 ---
 
@@ -36,16 +37,16 @@
 
 ## Phase 1 — Skeleton and inputs (1 h active)
 
-- [ ] uv project (Python 3.12) with ruff, strict mypy and pytest; `integration` marker excluded by default in `pyproject.toml` (`addopts`)
-- [ ] `config.py` + `.env.example` with every variable in the brief (R07, R12)
-- [ ] First real test: config loads, validates and rejects invalid values
-- [ ] Storage layout `data/samples/`, `data/demo/`, `data/private/` (brief, section 4)
-- [ ] `.gitignore`: `data/private/`, `data/demo/` contents, `*.sqlite`, `*.sqlite-wal`, `*.sqlite-shm`, `*.sqlite-journal`, and `research_runs/run.lock` permanently
-- [ ] `scripts/generate_inputs.py`: synthetic textbook-style page PNG + synthetic adult audio ≤ 30 s, with no names or identifying annotations (R03, R04); the page must not reveal the exercise's solution, and generated text must not be clipped (check visually)
-- [ ] Second synthetic case for the second thread (Biology & Geology)
-- [ ] Fictional 1º ESO exam dictionary, with one exam-preparation demo question (R10)
-- [ ] 👤 Approve the final research prompt and record it in the brief
-- [ ] 👤 Human review and commit
+- [x] uv project (Python 3.12) with ruff, strict mypy and pytest; `integration` marker excluded by default in `pyproject.toml` (`addopts`)
+- [x] `config.py` + `.env.example` with every variable in the brief (R07, R12)
+- [x] First real test: config loads, validates and rejects invalid values
+- [x] Storage layout `data/samples/`, `data/demo/`, `data/private/` (brief, section 4)
+- [x] `.gitignore`: `data/private/`, `data/demo/` contents, `*.sqlite`, `*.sqlite-wal`, `*.sqlite-shm`, `*.sqlite-journal`, and `research_runs/run.lock` permanently
+- [x] `scripts/generate_inputs.py`: synthetic textbook-style page PNG + synthetic adult audio ≤ 30 s, with no names or identifying annotations (R03, R04); the page must not reveal the exercise's solution, and generated text must not be clipped (check visually)
+- [x] Second synthetic case for the second thread (Biology & Geology)
+- [x] Fictional 1º ESO exam dictionary, with one exam-preparation demo question (R10)
+- [x] 👤 Approve the final research prompt and record it in the brief
+- [x] 👤 Human review and commit
 
 ## Phase 2 — Multimodal + TTS (1.5–2 h active)
 
@@ -121,3 +122,8 @@ One line per closed phase or relevant change (date · what · why).
 - 2026-11-29 · Deep Research and TTS providers changed from Gemini to OpenAI (Responses API; `gpt-4o-mini-tts`) — justified adaptation of R12/R06, not an unmet requirement. Multimodal stays on Gemini, confirmed working; one multimodal call is enough for `understand`. Full rationale and the empirical TTS-model discovery: `docs/feasibility.md`; `PROJECT_BRIEF.md` §6.6/§6.7 updated accordingly.
 - 2026-11-30 · F0 review: documentation de-duplicated across `PROJECT_BRIEF.md`/`PLAN.md`/`feasibility.md` (cross-references instead of repeated justifications); voice chosen (`alloy`); polling justification corrected (both limits are real, latency counts); hard spend limit and `max_tool_calls` reliability moved to `[VERIFY F4]` instead of assumed; added F4 tasks (`max_retries=0` on `start`, verify hard spend limit for real); smoke scripts fixed to read `MULTIMODAL_MODEL_ID`/`TTS_MODEL_ID` after `load_dotenv()` (previously read at import time, before `.env` was loaded); `smoke_tts.py` intentionally keeps three candidate voices for the selection test, not a leftover; WAV format checked locally with `wave`, duration estimated from file size as a one-off spot-check, not a general method (`docs/feasibility.md` §5).
 - 2026-11-30 · Phase 0 reviewed and closed; committed.
+- 2026-12-01 · Phase 1 implemented: uv project (`ruff` lint `select = ["E","F","I","B","UP","SIM"]`; `mypy --strict` with the `pydantic.mypy` plugin; `pytest` with the `integration` marker declared and excluded by default via `addopts = ["-m", "not integration", "--strict-markers"]`); `config.py` (`pydantic-settings`, `SecretStr` for both API keys, blank-value and positive-int validators, `hide_input_in_errors=True`); `.env.example` with `RESEARCH_MODEL_ID=gpt-6.2-astra` as a provisional default (final choice, also considering `gpt-6.2-sol`, confirmed in F4); `src/pista/exams.py` fictional exam calendar (immutable `MappingProxyType`, includes the `GH-T3` demo entry, deliberately omits any `MAT-*` entry for a future "valid format, not found" test case); storage layout (`data/samples/`, `data/demo/README.md`); `.gitignore` re-verified with `git check-ignore -v` (unchanged from F0, already correct).
+- 2026-12-01 · `scripts/generate_inputs.py` built and reviewed. Review found two problems, both fixed before closing the phase: (1) the synthetic pages revealed the exercises' answers (Geography listed each river's vertiente; Biology's instruction implied a function list to match against) — fixed by listing river names only and rewriting the Biology instruction to "Indica qué función cumple cada una de estas estructuras celulares."; (2) `ImageFont.load_default()` renders no accented-Spanish glyphs (á, é, í, ó, ú, ñ shown as empty boxes) — fixed by bundling `DejaVuSans.ttf` under `scripts/assets/` instead of guessing an OS-installed font path, with its exact embedded copyright/license text extracted verbatim into `scripts/assets/LICENSE-DejaVuSans.txt` and `NOTICE.md` noting that publishing on GitHub is itself redistribution under that license. Also refactored so `get_settings()`/the OpenAI client are only constructed inside the Biology-audio branch, when synthesis is actually needed — verified by moving `.env` aside and clearing the API-key env vars: page regeneration with existing audio still exits 0, no credentials touched. Geography audio reused unchanged from Fase 0 (no API call); Biology audio synthesized once via a real, approved OpenAI TTS call (~10.8 s estimated).
+- 2026-12-01 · Deep Research prompt approved and fixed in `PROJECT_BRIEF.md` §6.6: expanded during review to also assess the strength/applicability of evidence to this age group, provide actionable examples of when to escalate support, and require verifiable references (DOI/URL). §6.6's `[VERIFY F4]` list corrected at the same time: `cancel()` removed from it, since the standing decision is to never exercise the real `cancel()` against the single research run — tested only via `FakeResearchClient`.
+- 2026-12-01 · Config tests hardened on review: `test_api_keys_never_appear_in_repr_or_str` parametrized over both keys; added `test_credential_value_never_appears_in_validation_error_when_another_field_fails` (a valid credential must not leak into `ValidationError` text when an unrelated field fails); `hide_input_in_errors=True` documented, in a `config.py` comment and in the tests, as covering only `str(ValidationError)` — confirmed empirically that `.errors()` still returns the raw input by default unless called with `include_input=False`, so the claim is scoped accordingly rather than implying full coverage.
+- 2026-12-01 · Phase 1 verification: `uv run ruff check .`, `uv run mypy src` and `uv run mypy scripts/generate_inputs.py` all clean; `uv run pytest` → 27 passed; `uv run pytest --markers` confirms `integration` registered and `-m integration --collect-only -q` collects 0 (none marked yet, exclusion verified by command, no self-failing test added); `git check-ignore -v` confirms the five required `.gitignore` rules; `git status` shows only the expected new/modified files — no `.env`, no `data/private/`, no caches, no leftover temp files. Phase 1 reviewed and approved; commit pending (F2 not started, awaiting authorization).

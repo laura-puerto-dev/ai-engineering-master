@@ -12,6 +12,7 @@
       "Bash(git push *)",
       "Bash(*scripts/feasibility/*)",
       "Bash(*smoke_*)",
+      "Bash(*generate_inputs*)",
       "Bash(*run_cli*)",
       "Bash(*run_evidence*)"
     ]

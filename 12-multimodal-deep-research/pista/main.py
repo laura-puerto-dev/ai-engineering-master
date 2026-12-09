@@ -1,4 +1,7 @@
+import base64
+import mimetypes
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
 from langchain_core.messages import AIMessage, HumanMessage
@@ -6,7 +9,11 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, MessagesState, StateGraph
 from openai import OpenAI
-from openai.types.responses import ResponseInputParam
+from openai.types.responses import (
+    ResponseInputContentParam,
+    ResponseInputImageParam,
+    ResponseInputParam,
+)
 
 load_dotenv()
 
@@ -23,12 +30,44 @@ SYSTEM_PROMPT = (
 )
 
 
+def encode_image(image_path: Path) -> str:
+    return base64.b64encode(image_path.read_bytes()).decode("utf-8")
+
+
+def build_image_content(image_path: Path) -> ResponseInputImageParam:
+    mime_type, _ = mimetypes.guess_type(image_path.name)
+
+    if mime_type not in {"image/png", "image/jpeg", "image/webp", "image/gif"}:
+        raise ValueError(f"Unsupported image format: {image_path.suffix}")
+
+    encoded_image = encode_image(image_path)
+
+    return {
+        "type": "input_image",
+        "image_url": f"data:{mime_type};base64,{encoded_image}",
+        "detail": "auto",
+    }
+
+
 def chat_node(state: MessagesState) -> dict:
     messages: ResponseInputParam = []
 
     for message in state["messages"]:
         if isinstance(message, HumanMessage):
-            messages.append({"role": "user", "content": message.text})
+            image_path = message.additional_kwargs.get("image_path")
+
+            if image_path:
+                content: list[ResponseInputContentParam] = [
+                    {
+                        "type": "input_text",
+                        "text": message.text,
+                    },
+                    build_image_content(Path(image_path)),
+                ]
+
+                messages.append({"role": "user", "content": content})
+            else:
+                messages.append({"role": "user", "content": message.text})
         elif isinstance(message, AIMessage):
             messages.append({"role": "assistant", "content": message.text})
 
@@ -53,9 +92,11 @@ checkpointer = InMemorySaver()
 graph = builder.compile(checkpointer=checkpointer)
 
 thread_id = "pista-001"
+pending_image: Path | None = None
 
 print("¡Hola! Soy Pista. Escribe 'exit' para salir.")
 print("Usa '/thread <id>' para cambiar de conversación.")
+print("Usa '/image <path>' para adjuntar una imagen.")
 
 while True:
     user_input = input(f"\n[{thread_id}] Tú: ").strip()
@@ -75,14 +116,37 @@ while True:
 
         thread_id = new_thread_id
         print(f"Conversación activa: {thread_id}")
+
+        pending_image = None
+        continue
+
+    if user_input == "/image" or user_input.startswith("/image "):
+        image_path = Path(user_input[len("/image") :].strip())
+
+        if not image_path.is_file():
+            print("Error: el archivo no existe o no es válido.")
+            continue
+
+        pending_image = image_path
+        print(f"Imagen adjuntada: {pending_image.name}")
         continue
 
     config: RunnableConfig = {"configurable": {"thread_id": thread_id}}
 
+    if pending_image is not None:
+        message = HumanMessage(
+            content=user_input,
+            additional_kwargs={"image_path": str(pending_image)},
+        )
+    else:
+        message = HumanMessage(content=user_input)
+
     result = graph.invoke(
-        {"messages": [HumanMessage(content=user_input)]},
+        {"messages": [message]},
         config=config,
     )
+
+    pending_image = None
 
     assistant_response = result["messages"][-1].text
 

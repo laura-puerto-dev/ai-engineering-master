@@ -30,6 +30,9 @@ Implemented and manually validated:
   by the parent.
 - Interactive terminal-based conversation.
 - In-memory conversation history across multiple turns.
+- LangGraph workflow with in-memory checkpointing (`InMemorySaver`).
+- Isolated conversation histories using `thread_id`.
+- Switching between conversations without restarting the application.
 
 The assistant responds in Spanish.
 
@@ -40,6 +43,7 @@ The assistant responds in Spanish.
 | Python 3.12 | Application development |
 | OpenAI Responses API | LLM interaction |
 | GPT-4.1 mini | Response generation |
+| LangGraph | Workflow orchestration, state management, and checkpointing |
 | python-dotenv | Environment configuration |
 | uv | Dependency and environment management |
 
@@ -59,6 +63,10 @@ Run the assistant:
 uv run python main.py
 ```
 
+Use `/thread <id>` to create or switch between conversations.
+For example, `/thread pista-002` switches to a separate conversation
+with its own history.
+
 Enter `exit` to end the conversation.
 
 Running the assistant makes real, billed OpenAI API calls.
@@ -72,8 +80,8 @@ by children.
 All demonstration inputs will be fictional and will not contain
 personal data from minors.
 
-Conversation history is currently stored in memory and is lost
-when the application exits.
+Conversation history is isolated by thread ID, stored in memory,
+and lost when the application exits.
 
 ## Academic Context
 

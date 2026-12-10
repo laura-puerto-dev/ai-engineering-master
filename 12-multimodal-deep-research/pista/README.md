@@ -50,6 +50,22 @@ The assistant responds in Spanish.
 | python-dotenv | Environment configuration |
 | uv | Dependency and environment management |
 
+## Project Structure
+
+```text
+pista/
+├── main.py        # Application entry point and interactive CLI
+├── config.py      # Environment configuration and OpenAI client
+├── prompts.py     # Assistant and image extraction prompts
+├── multimodal.py  # Image processing and content extraction
+├── graph.py       # LangGraph workflow and checkpointing
+├── samples/
+├── .env.example
+├── pyproject.toml
+├── uv.lock
+└── README.md
+```
+
 ## Getting Started
 
 From the project directory, install the dependencies:

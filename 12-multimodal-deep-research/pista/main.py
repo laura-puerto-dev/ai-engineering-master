@@ -10,7 +10,6 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, MessagesState, StateGraph
 from openai import OpenAI
 from openai.types.responses import (
-    ResponseInputContentParam,
     ResponseInputImageParam,
     ResponseInputParam,
 )
@@ -49,21 +48,48 @@ def build_image_content(image_path: Path) -> ResponseInputImageParam:
     }
 
 
+def extract_image_text(image_path: Path) -> str:
+    response = client.responses.create(
+        model=os.environ["MULTIMODAL_MODEL_ID"],
+        instructions=(
+            "Extract the educational content from the image. "
+            "Preserve all relevant text, numbers, mathematical "
+            "expressions, diagrams, and visual information. "
+            "Do not solve the exercises or provide explanations. "
+            "Do not invent missing or unreadable information. "
+            "Respond in Spanish."
+        ),
+        input=[
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "input_text",
+                        "text": "Extract the content of this image.",
+                    },
+                    build_image_content(image_path),
+                ],
+            }
+        ],
+        store=False,
+    )
+
+    return response.output_text
+
+
 def chat_node(state: MessagesState) -> dict:
     messages: ResponseInputParam = []
 
     for message in state["messages"]:
         if isinstance(message, HumanMessage):
-            image_path = message.additional_kwargs.get("image_path")
+            image_text = message.additional_kwargs.get("image_text")
 
-            if image_path:
-                content: list[ResponseInputContentParam] = [
-                    {
-                        "type": "input_text",
-                        "text": message.text,
-                    },
-                    build_image_content(Path(image_path)),
-                ]
+            if image_text:
+                content = (
+                    f"{message.text}\n\n"
+                    f"[Content extracted from the attached image]\n"
+                    f"{image_text}"
+                )
 
                 messages.append({"role": "user", "content": content})
             else:
@@ -134,9 +160,14 @@ while True:
     config: RunnableConfig = {"configurable": {"thread_id": thread_id}}
 
     if pending_image is not None:
+        image_text = extract_image_text(pending_image)
+
         message = HumanMessage(
             content=user_input,
-            additional_kwargs={"image_path": str(pending_image)},
+            additional_kwargs={
+                "image_path": str(pending_image),
+                "image_text": image_text,
+            },
         )
     else:
         message = HumanMessage(content=user_input)

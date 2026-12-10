@@ -1,9 +1,17 @@
 from pathlib import Path
 
-from graph import graph
+from graph import get_last_assistant_response, graph
 from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
-from multimodal import extract_image_text, transcribe_audio, validate_audio
+from multimodal import (
+    extract_image_text,
+    generate_audio,
+    prepare_audio_text,
+    transcribe_audio,
+    validate_audio,
+)
+from openai import OpenAIError
+from websockets.exceptions import WebSocketException
 
 
 def main() -> None:
@@ -15,6 +23,7 @@ def main() -> None:
     print("Usa '/thread <id>' para cambiar de conversación.")
     print("Usa '/image <path>' para adjuntar una imagen.")
     print("Usa '/audio <path>' para adjuntar un audio.")
+    print("Usa '/tts' para generar un audio de la última respuesta.")
 
     while True:
         user_input = input(f"\n[{thread_id}] Tú: ").strip()
@@ -61,6 +70,37 @@ def main() -> None:
 
             pending_audio = audio_path
             print(f"Audio adjuntado: {pending_audio.name}")
+            continue
+
+        if user_input == "/tts":
+            last_response = get_last_assistant_response(thread_id)
+
+            if not last_response:
+                print("No hay ninguna respuesta para convertir en audio.")
+                continue
+
+            print("Generando audio...")
+
+            try:
+                audio_text = prepare_audio_text(last_response)
+
+                output_path = Path("outputs/response.wav")
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+
+                generate_audio(audio_text, output_path)
+
+            except (
+                OpenAIError,
+                WebSocketException,
+                OSError,
+                ValueError,
+                RuntimeError,
+            ) as exc:
+                print(f"Error al generar el audio: {exc}")
+                continue
+
+            print(f"\nPista (audio): {audio_text}")
+            print(f"Audio generado: {output_path}")
             continue
 
         config: RunnableConfig = {"configurable": {"thread_id": thread_id}}

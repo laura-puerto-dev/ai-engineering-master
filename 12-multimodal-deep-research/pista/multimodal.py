@@ -1,12 +1,13 @@
 import base64
 import mimetypes
 import os
+import re
 import wave
 from pathlib import Path
 
 from config import client
 from openai.types.responses import ResponseInputImageParam
-from prompts import IMAGE_EXTRACTION_PROMPT
+from prompts import IMAGE_EXTRACTION_PROMPT, TTS_SUMMARY_PROMPT
 
 
 def encode_image(image_path: Path) -> str:
@@ -81,3 +82,81 @@ def transcribe_audio(audio_path: Path) -> str:
         )
 
     return response.text
+
+
+def prepare_audio_text(text: str) -> str:
+    response = client.responses.create(
+        model=os.environ["MULTIMODAL_MODEL_ID"],
+        instructions=TTS_SUMMARY_PROMPT,
+        input=text,
+        store=False,
+    )
+
+    audio_text = response.output_text.strip()
+
+    if not audio_text:
+        raise ValueError("No text generated for audio.")
+
+    sentences = re.split(r"(?<=[.!?])\s+", audio_text)
+
+    return " ".join(sentences[:3])
+
+
+def generate_audio(text: str, output_path: Path) -> None:
+    audio_data = bytearray()
+
+    with client.realtime.connect(model=os.environ["TTS_MODEL_ID"]) as connection:
+        connection.session.update(
+            session={
+                "type": "realtime",
+                "output_modalities": ["audio"],
+                "audio": {
+                    "output": {
+                        "format": {
+                            "type": "audio/pcm",
+                            "rate": 24000,
+                        },
+                        "voice": "marin",
+                    }
+                },
+            }
+        )
+
+        connection.conversation.item.create(
+            item={
+                "type": "message",
+                "role": "user",
+                "content": [
+                    {
+                        "type": "input_text",
+                        "text": (
+                            "Read the following text aloud in Spanish, "
+                            f"without adding anything:\n\n{text}"
+                        ),
+                    }
+                ],
+            }
+        )
+
+        connection.response.create()
+
+        for event in connection:
+            if event.type == "response.output_audio.delta":
+                audio_data.extend(base64.b64decode(event.delta))
+            elif event.type == "error":
+                raise RuntimeError(event.error.message)
+            elif event.type == "response.done":
+                if event.response.status != "completed":
+                    raise RuntimeError(event.response.status)
+                break
+        else:
+            raise RuntimeError("Connection closed before completion.")
+
+    if not audio_data:
+        raise RuntimeError("No audio received.")
+
+    with wave.open(str(output_path), "wb") as audio_file:
+        audio_file.setnchannels(1)
+        audio_file.setsampwidth(2)
+        audio_file.setframerate(24000)
+        audio_file.writeframes(audio_data)

@@ -16,3 +16,16 @@ IMAGE_EXTRACTION_PROMPT = (
     "Do not invent missing or unreadable information. "
     "Respond in Spanish."
 )
+
+TTS_SUMMARY_PROMPT = (
+    "Rewrite the provided response for spoken delivery. "
+    "Use a maximum of three sentences. "
+    "Preserve the main educational message and its intent. "
+    "Do not introduce new information or reveal solutions "
+    "that were not included in the original response. "
+    "Use natural spoken language without Markdown, "
+    "LaTeX, or mathematical notation. "
+    "Express mathematical expressions in words. "
+    "Return only the text to be spoken. "
+    "Always respond in Spanish."
+)

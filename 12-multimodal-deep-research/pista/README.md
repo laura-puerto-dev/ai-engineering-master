@@ -40,6 +40,9 @@ Implemented and manually validated:
   of 30 seconds.
 - Combined image and audio input in a single conversation turn.
 - Reuse of audio transcriptions across conversation turns.
+- On-demand WAV audio output from the latest assistant response in the
+  active conversation, with text adapted to a maximum of three sentences.
+- Graceful handling of audio generation errors without losing conversation history.
 
 The assistant responds in Spanish.
 
@@ -49,9 +52,11 @@ The assistant responds in Spanish.
 |---|---|
 | Python 3.12 | Application development |
 | OpenAI Responses API | LLM interaction |
-| GPT-6 Luna | Response generation and image content extraction |
+| GPT-6 Luna | Response generation, image content extraction, and spoken text preparation |
 | OpenAI Audio Transcriptions API | Speech-to-text |
 | gpt-transcribe | Spanish audio transcription |
+| OpenAI Realtime API | Speech generation over WebSockets |
+| gpt-realtime-2.1-mini | Spanish audio output |
 | LangGraph | Workflow orchestration, state management, and checkpointing |
 | python-dotenv | Environment configuration |
 | uv | Dependency and environment management |
@@ -62,12 +67,14 @@ The assistant responds in Spanish.
 pista/
 ├── main.py        # Application entry point and interactive CLI
 ├── config.py      # Environment configuration and OpenAI client
-├── prompts.py     # Assistant and image extraction prompts
-├── multimodal.py  # Image processing and audio transcription
+├── prompts.py     # Assistant, image extraction, and audio preparation prompts
+├── multimodal.py  # Image processing, audio transcription, and speech generation
 ├── graph.py       # LangGraph workflow and checkpointing
 ├── samples/
 │   ├── fractions.png
 │   └── question.wav
+├── outputs/
+│   └── response.wav
 ├── .env.example
 ├── pyproject.toml
 ├── uv.lock
@@ -104,6 +111,11 @@ Audio files must be non-empty and no longer than 30 seconds.
 Use both `/image` and `/audio` before entering a question to combine
 image and audio content in the same turn.
 
+Use `/tts` to generate a short spoken version of the latest assistant
+response in the active conversation. The full written response remains
+unchanged. The generated WAV file is saved to `outputs/response.wav`,
+overwriting the previous audio. A sample output is included as evidence.
+
 Enter `exit` to end the conversation.
 
 Running the assistant makes real, billed OpenAI API calls.
@@ -124,6 +136,13 @@ Only image and audio file references, extracted image text, and audio
 transcriptions are retained in the conversation state, not binary file
 data or base64 representations. Subsequent turns rely on the extracted
 content and transcriptions rather than the original files.
+
+## Known Limitations
+
+- Sentence segmentation for spoken text uses a simple punctuation-based
+  heuristic; the three-sentence limit is approximate.
+- Realtime audio generation has no explicit receive timeout in the current
+  implementation. A stalled connection may block the terminal.
 
 ## Academic Context
 

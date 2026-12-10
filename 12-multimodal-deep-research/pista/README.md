@@ -36,6 +36,10 @@ Implemented and manually validated:
 - Image input with educational content extraction.
 - Reuse of extracted image content across conversation turns without
   resending the original image.
+- WAV audio input with Spanish transcription and a maximum duration
+  of 30 seconds.
+- Combined image and audio input in a single conversation turn.
+- Reuse of audio transcriptions across conversation turns.
 
 The assistant responds in Spanish.
 
@@ -46,6 +50,8 @@ The assistant responds in Spanish.
 | Python 3.12 | Application development |
 | OpenAI Responses API | LLM interaction |
 | GPT-4.1 mini | Response generation and image content extraction |
+| OpenAI Audio Transcriptions API | Speech-to-text |
+| gpt-transcribe | Spanish audio transcription |
 | LangGraph | Workflow orchestration, state management, and checkpointing |
 | python-dotenv | Environment configuration |
 | uv | Dependency and environment management |
@@ -57,9 +63,11 @@ pista/
 ├── main.py        # Application entry point and interactive CLI
 ├── config.py      # Environment configuration and OpenAI client
 ├── prompts.py     # Assistant and image extraction prompts
-├── multimodal.py  # Image processing and content extraction
+├── multimodal.py  # Image processing and audio transcription
 ├── graph.py       # LangGraph workflow and checkpointing
 ├── samples/
+│   ├── fractions.png
+│   └── question.wav
 ├── .env.example
 ├── pyproject.toml
 ├── uv.lock
@@ -90,6 +98,12 @@ Use `/image <path>` to attach an image to the next question.
 For example, `/image samples/fractions.png` attaches a sample exercise.
 Then enter a question about the image.
 
+Use `/audio <path>` to attach a WAV audio file to the next question.
+For example, `/audio samples/question.wav` attaches a synthetic spoken question.
+Audio files must be non-empty and no longer than 30 seconds.
+Use both `/image` and `/audio` before entering a question to combine
+image and audio content in the same turn.
+
 Enter `exit` to end the conversation.
 
 Running the assistant makes real, billed OpenAI API calls.
@@ -101,14 +115,15 @@ not a production application or a tutor directly accessed
 by children.
 
 All demonstration inputs will be fictional and will not contain
-personal data from minors.
+personal data from minors. The sample audio uses a synthetic voice.
 
 Conversation history is isolated by thread ID, stored in memory,
 and lost when the application exits.
 
-Only image file references and extracted text are retained in the
-conversation state, not binary image data or base64 representations.
-Subsequent turns rely on the extracted content rather than the original image.
+Only image and audio file references, extracted image text, and audio
+transcriptions are retained in the conversation state, not binary file
+data or base64 representations. Subsequent turns rely on the extracted
+content and transcriptions rather than the original files.
 
 ## Academic Context
 

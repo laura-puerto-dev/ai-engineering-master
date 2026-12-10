@@ -13,18 +13,24 @@ def chat_node(state: MessagesState) -> dict:
 
     for message in state["messages"]:
         if isinstance(message, HumanMessage):
+            content = message.text
+
             image_text = message.additional_kwargs.get("image_text")
+            audio_text = message.additional_kwargs.get("audio_text")
 
             if image_text:
-                content = (
-                    f"{message.text}\n\n"
-                    f"[Content extracted from the attached image]\n"
+                content += (
+                    "\n\n[Content extracted from the attached image]\n"
                     f"{image_text}"
                 )
 
-                messages.append({"role": "user", "content": content})
-            else:
-                messages.append({"role": "user", "content": message.text})
+            if audio_text:
+                content += (
+                    "\n\n[Transcription of the attached audio]\n"
+                    f"{audio_text}"
+                )
+
+            messages.append({"role": "user", "content": content})
         elif isinstance(message, AIMessage):
             messages.append({"role": "assistant", "content": message.text})
 

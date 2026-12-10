@@ -3,16 +3,18 @@ from pathlib import Path
 from graph import graph
 from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
-from multimodal import extract_image_text
+from multimodal import extract_image_text, transcribe_audio, validate_audio
 
 
 def main() -> None:
     thread_id = "pista-001"
     pending_image: Path | None = None
+    pending_audio: Path | None = None
 
     print("¡Hola! Soy Pista. Escribe 'exit' para salir.")
     print("Usa '/thread <id>' para cambiar de conversación.")
     print("Usa '/image <path>' para adjuntar una imagen.")
+    print("Usa '/audio <path>' para adjuntar un audio.")
 
     while True:
         user_input = input(f"\n[{thread_id}] Tú: ").strip()
@@ -34,6 +36,7 @@ def main() -> None:
             print(f"Conversación activa: {thread_id}")
 
             pending_image = None
+            pending_audio = None
             continue
 
         if user_input == "/image" or user_input.startswith("/image "):
@@ -47,20 +50,34 @@ def main() -> None:
             print(f"Imagen adjuntada: {pending_image.name}")
             continue
 
+        if user_input == "/audio" or user_input.startswith("/audio "):
+            audio_path = Path(user_input[len("/audio") :].strip())
+
+            try:
+                validate_audio(audio_path)
+            except ValueError as exc:
+                print(f"Error: {exc}")
+                continue
+
+            pending_audio = audio_path
+            print(f"Audio adjuntado: {pending_audio.name}")
+            continue
+
         config: RunnableConfig = {"configurable": {"thread_id": thread_id}}
 
+        additional_kwargs: dict[str, str] = {}
         if pending_image is not None:
-            image_text = extract_image_text(pending_image)
+            additional_kwargs["image_path"] = str(pending_image)
+            additional_kwargs["image_text"] = extract_image_text(pending_image)
 
-            message = HumanMessage(
-                content=user_input,
-                additional_kwargs={
-                    "image_path": str(pending_image),
-                    "image_text": image_text,
-                },
-            )
-        else:
-            message = HumanMessage(content=user_input)
+        if pending_audio is not None:
+            additional_kwargs["audio_path"] = str(pending_audio)
+            additional_kwargs["audio_text"] = transcribe_audio(pending_audio)
+
+        message = HumanMessage(
+            content=user_input,
+            additional_kwargs=additional_kwargs,
+        )
 
         result = graph.invoke(
             {"messages": [message]},
@@ -68,6 +85,7 @@ def main() -> None:
         )
 
         pending_image = None
+        pending_audio = None
 
         assistant_response = result["messages"][-1].text
 

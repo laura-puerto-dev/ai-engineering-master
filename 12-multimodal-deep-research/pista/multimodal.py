@@ -1,6 +1,7 @@
 import base64
 import mimetypes
 import os
+import wave
 from pathlib import Path
 
 from config import client
@@ -47,3 +48,36 @@ def extract_image_text(image_path: Path) -> str:
     )
 
     return response.output_text
+
+
+def validate_audio(audio_path: Path) -> None:
+    if not audio_path.is_file():
+        raise ValueError("Audio file does not exist.")
+
+    if audio_path.suffix.lower() != ".wav":
+        raise ValueError("Only WAV audio files are supported.")
+
+    try:
+        with wave.open(str(audio_path), "rb") as audio:
+            duration = audio.getnframes() / audio.getframerate()
+    except (wave.Error, EOFError) as exc:
+        raise ValueError("Invalid WAV audio file.") from exc
+
+    if duration <= 0:
+        raise ValueError("Audio file is empty.")
+
+    if duration > 30:
+        raise ValueError("Audio duration cannot exceed 30 seconds.")
+
+
+def transcribe_audio(audio_path: Path) -> str:
+    validate_audio(audio_path)
+
+    with audio_path.open("rb") as audio_file:
+        response = client.audio.transcriptions.create(
+            model=os.environ["STT_MODEL_ID"],
+            file=audio_file,
+            language="es",
+        )
+
+    return response.text

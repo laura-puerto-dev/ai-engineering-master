@@ -49,7 +49,7 @@ The assistant responds in Spanish.
 |---|---|
 | Python 3.12 | Application development |
 | OpenAI Responses API | LLM interaction |
-| GPT-4.1 mini | Response generation and image content extraction |
+| GPT-6 Luna | Response generation and image content extraction |
 | OpenAI Audio Transcriptions API | Speech-to-text |
 | gpt-transcribe | Spanish audio transcription |
 | LangGraph | Workflow orchestration, state management, and checkpointing |

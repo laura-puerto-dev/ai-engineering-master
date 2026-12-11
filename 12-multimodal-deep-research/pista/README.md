@@ -48,6 +48,8 @@ Implemented and manually validated:
 - Conditional routing between direct responses and tool execution, with
   argument validation and explicit handling of empty search results.
 
+- Automated unit and integration testing with 66 passing tests.
+
 The assistant responds in Spanish.
 
 ## Technology Stack
@@ -65,6 +67,7 @@ The assistant responds in Spanish.
 | LangGraph | Workflow orchestration, conditional routing, tool execution, and checkpointing |
 | python-dotenv | Environment configuration |
 | uv | Dependency and environment management |
+| pytest | Automated unit and integration testing |
 
 ## Project Structure
 
@@ -83,6 +86,12 @@ pista/
 │   └── question.wav
 ├── outputs/
 │   └── response.wav
+├── tests/
+│   ├── conftest.py
+│   ├── test_tools.py
+│   ├── test_multimodal.py
+│   ├── test_graph.py
+│   └── test_main.py
 ├── .env.example
 ├── pyproject.toml
 ├── uv.lock
@@ -133,6 +142,27 @@ The lookup itself does not make external API calls.
 Enter `exit` to end the conversation.
 
 Running the assistant makes real, billed OpenAI API calls.
+
+## Automated Testing
+
+Run the test suite from the project directory:
+
+```bash
+uv run pytest -v
+```
+
+The suite includes 66 unit and integration tests:
+
+| Test module | Tests | Coverage |
+|---|---:|---|
+| `test_tools.py` | 9 | Resource lookup, normalization, and argument validation |
+| `test_multimodal.py` | 32 | Image processing, audio validation, transcription, and speech generation |
+| `test_graph.py` | 14 | Conversation memory, thread isolation, multimodal persistence, and tool routing |
+| `test_main.py` | 11 | CLI commands, attachment handling, and audio generation error handling |
+
+External API calls are mocked. Graph integration tests use the real
+LangGraph workflow, in-memory checkpointer, and educational resource tool.
+The suite uses dummy credentials and runs without a `.env` file or API costs.
 
 ## Project Scope and Privacy
 

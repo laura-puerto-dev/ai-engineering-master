@@ -1,5 +1,4 @@
 import base64
-import mimetypes
 import os
 import re
 import wave
@@ -15,9 +14,17 @@ def encode_image(image_path: Path) -> str:
 
 
 def build_image_content(image_path: Path) -> dict[str, str]:
-    mime_type, _ = mimetypes.guess_type(image_path.name)
+    supported_formats = {
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".webp": "image/webp",
+        ".gif": "image/gif",
+    }
 
-    if mime_type not in {"image/png", "image/jpeg", "image/webp", "image/gif"}:
+    mime_type = supported_formats.get(image_path.suffix.lower())
+
+    if mime_type is None:
         raise ValueError(f"Unsupported image format: {image_path.suffix}")
 
     return {

@@ -5,8 +5,8 @@ import re
 import wave
 from pathlib import Path
 
-from config import client
-from openai.types.responses import ResponseInputImageParam
+from config import chat_model, client
+from langchain_core.messages import HumanMessage, SystemMessage
 from prompts import IMAGE_EXTRACTION_PROMPT, TTS_SUMMARY_PROMPT
 
 
@@ -14,41 +14,36 @@ def encode_image(image_path: Path) -> str:
     return base64.b64encode(image_path.read_bytes()).decode("utf-8")
 
 
-def build_image_content(image_path: Path) -> ResponseInputImageParam:
+def build_image_content(image_path: Path) -> dict[str, str]:
     mime_type, _ = mimetypes.guess_type(image_path.name)
 
     if mime_type not in {"image/png", "image/jpeg", "image/webp", "image/gif"}:
         raise ValueError(f"Unsupported image format: {image_path.suffix}")
 
-    encoded_image = encode_image(image_path)
-
     return {
-        "type": "input_image",
-        "image_url": f"data:{mime_type};base64,{encoded_image}",
-        "detail": "auto",
+        "type": "image",
+        "base64": encode_image(image_path),
+        "mime_type": mime_type,
     }
 
 
 def extract_image_text(image_path: Path) -> str:
-    response = client.responses.create(
-        model=os.environ["MULTIMODAL_MODEL_ID"],
-        instructions=IMAGE_EXTRACTION_PROMPT,
-        input=[
-            {
-                "role": "user",
-                "content": [
+    response = chat_model.invoke(
+        [
+            SystemMessage(content=IMAGE_EXTRACTION_PROMPT),
+            HumanMessage(
+                content=[
                     {
-                        "type": "input_text",
+                        "type": "text",
                         "text": "Extract the content of this image.",
                     },
                     build_image_content(image_path),
-                ],
-            }
-        ],
-        store=False,
+                ]
+            ),
+        ]
     )
 
-    return response.output_text
+    return response.text
 
 
 def validate_audio(audio_path: Path) -> None:
@@ -85,14 +80,14 @@ def transcribe_audio(audio_path: Path) -> str:
 
 
 def prepare_audio_text(text: str) -> str:
-    response = client.responses.create(
-        model=os.environ["MULTIMODAL_MODEL_ID"],
-        instructions=TTS_SUMMARY_PROMPT,
-        input=text,
-        store=False,
+    response = chat_model.invoke(
+        [
+            SystemMessage(content=TTS_SUMMARY_PROMPT),
+            HumanMessage(content=text),
+        ]
     )
 
-    audio_text = response.output_text.strip()
+    audio_text = response.text.strip()
 
     if not audio_text:
         raise ValueError("No text generated for audio.")

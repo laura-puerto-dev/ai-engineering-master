@@ -1,16 +1,18 @@
-import os
-
-from config import client
-from langchain_core.messages import AIMessage, HumanMessage
+from config import chat_model
+from langchain_core.messages import (
+    AIMessage,
+    BaseMessage,
+    HumanMessage,
+    SystemMessage,
+)
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, MessagesState, StateGraph
-from openai.types.responses import ResponseInputParam
 from prompts import SYSTEM_PROMPT
 
 
 def chat_node(state: MessagesState) -> dict:
-    messages: ResponseInputParam = []
+    messages: list[BaseMessage] = [SystemMessage(content=SYSTEM_PROMPT)]
 
     for message in state["messages"]:
         if isinstance(message, HumanMessage):
@@ -27,18 +29,13 @@ def chat_node(state: MessagesState) -> dict:
             if audio_text:
                 content += f"\n\n[Transcription of the attached audio]\n{audio_text}"
 
-            messages.append({"role": "user", "content": content})
-        elif isinstance(message, AIMessage):
-            messages.append({"role": "assistant", "content": message.text})
+            messages.append(HumanMessage(content=content))
+        else:
+            messages.append(message)
 
-    response = client.responses.create(
-        model=os.environ["MULTIMODAL_MODEL_ID"],
-        instructions=SYSTEM_PROMPT,
-        input=messages,
-        store=False,
-    )
+    response = chat_model.invoke(messages)
 
-    return {"messages": [AIMessage(content=response.output_text)]}
+    return {"messages": [response]}
 
 
 builder = StateGraph(MessagesState)

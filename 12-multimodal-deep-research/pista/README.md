@@ -51,7 +51,8 @@ The assistant responds in Spanish.
 | Technology | Purpose |
 |---|---|
 | Python 3.12 | Application development |
-| OpenAI Responses API | LLM interaction |
+| LangChain (langchain-openai) | Shared ChatOpenAI integration and native message handling |
+| OpenAI Responses API | LLM interaction through ChatOpenAI |
 | GPT-6 Luna | Response generation, image content extraction, and spoken text preparation |
 | OpenAI Audio Transcriptions API | Speech-to-text |
 | gpt-transcribe | Spanish audio transcription |
@@ -66,7 +67,7 @@ The assistant responds in Spanish.
 ```text
 pista/
 ├── main.py        # Application entry point and interactive CLI
-├── config.py      # Environment configuration and OpenAI client
+├── config.py      # Environment configuration, ChatOpenAI model, and OpenAI client
 ├── prompts.py     # Assistant, image extraction, and audio preparation prompts
 ├── multimodal.py  # Image processing, audio transcription, and speech generation
 ├── graph.py       # LangGraph workflow and checkpointing

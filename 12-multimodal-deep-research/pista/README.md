@@ -43,6 +43,10 @@ Implemented and manually validated:
 - On-demand WAV audio output from the latest assistant response in the
   active conversation, with text adapted to a maximum of three sentences.
 - Graceful handling of audio generation errors without losing conversation history.
+- Read-only tool calling to find interactive educational resources in a curated
+  catalog of eight PhET simulations.
+- Conditional routing between direct responses and tool execution, with
+  argument validation and explicit handling of empty search results.
 
 The assistant responds in Spanish.
 
@@ -51,14 +55,14 @@ The assistant responds in Spanish.
 | Technology | Purpose |
 |---|---|
 | Python 3.12 | Application development |
-| LangChain (langchain-openai) | Shared ChatOpenAI integration and native message handling |
+| LangChain (langchain-openai) | Shared ChatOpenAI integration, native message handling, and tool calling |
 | OpenAI Responses API | LLM interaction through ChatOpenAI |
 | GPT-6 Luna | Response generation, image content extraction, and spoken text preparation |
 | OpenAI Audio Transcriptions API | Speech-to-text |
 | gpt-transcribe | Spanish audio transcription |
 | OpenAI Realtime API | Speech generation over WebSockets |
 | gpt-realtime-2.1-mini | Spanish audio output |
-| LangGraph | Workflow orchestration, state management, and checkpointing |
+| LangGraph | Workflow orchestration, conditional routing, tool execution, and checkpointing |
 | python-dotenv | Environment configuration |
 | uv | Dependency and environment management |
 
@@ -70,7 +74,10 @@ pista/
 ├── config.py      # Environment configuration, ChatOpenAI model, and OpenAI client
 ├── prompts.py     # Assistant, image extraction, and audio preparation prompts
 ├── multimodal.py  # Image processing, audio transcription, and speech generation
-├── graph.py       # LangGraph workflow and checkpointing
+├── graph.py       # LangGraph workflow, tool routing, and checkpointing
+├── tools.py       # Read-only educational resource lookup
+├── data/
+│   └── educational_resources.json
 ├── samples/
 │   ├── fractions.png
 │   └── question.wav
@@ -117,6 +124,12 @@ response in the active conversation. The full written response remains
 unchanged. The generated WAV file is saved to `outputs/response.wav`,
 overwriting the previous audio. A sample output is included as evidence.
 
+Ask for interactive educational resources in natural language, for example:
+`¿Puedes recomendarme una simulación interactiva sobre fracciones?`
+Pista searches the local catalog and recommends matching resources with links.
+If no resources match, it reports that no matching resources are available.
+The lookup itself does not make external API calls.
+
 Enter `exit` to end the conversation.
 
 Running the assistant makes real, billed OpenAI API calls.
@@ -140,6 +153,8 @@ content and transcriptions rather than the original files.
 
 ## Known Limitations
 
+- Educational resource lookup is limited to the curated catalog and exact
+  topic matches after normalization.
 - Sentence segmentation for spoken text uses a simple punctuation-based
   heuristic; the three-sentence limit is approximate.
 - Realtime audio generation has no explicit receive timeout in the current

@@ -7,8 +7,12 @@ from langchain_core.messages import (
 )
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.graph import END, START, MessagesState, StateGraph
+from langgraph.graph import START, MessagesState, StateGraph
+from langgraph.prebuilt import ToolNode, tools_condition
 from prompts import SYSTEM_PROMPT
+from tools import find_educational_resource
+
+chat_model_with_tools = chat_model.bind_tools([find_educational_resource])
 
 
 def chat_node(state: MessagesState) -> dict:
@@ -33,7 +37,7 @@ def chat_node(state: MessagesState) -> dict:
         else:
             messages.append(message)
 
-    response = chat_model.invoke(messages)
+    response = chat_model_with_tools.invoke(messages)
 
     return {"messages": [response]}
 
@@ -41,9 +45,17 @@ def chat_node(state: MessagesState) -> dict:
 builder = StateGraph(MessagesState)
 
 builder.add_node("chat", chat_node)
+builder.add_node(
+    "tools",
+    ToolNode(
+        [find_educational_resource],
+        handle_tool_errors=(ValueError,),
+    ),
+)
 
 builder.add_edge(START, "chat")
-builder.add_edge("chat", END)
+builder.add_conditional_edges("chat", tools_condition)
+builder.add_edge("tools", "chat")
 
 checkpointer = InMemorySaver()
 graph = builder.compile(checkpointer=checkpointer)

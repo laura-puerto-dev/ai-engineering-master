@@ -1,0 +1,77 @@
+[
+  {
+    "title": "Fracciones: Intro",
+    "subject": "mathematics",
+    "topics": ["fractions", "numerator", "denominator"],
+    "description": "Explore fractions through interactive visual representations.",
+    "provider": "PhET",
+    "url": "https://phet.colorado.edu/es/simulations/fractions-intro"
+  },
+  {
+    "title": "Fracciones: Igualdades",
+    "subject": "mathematics",
+    "topics": ["fractions", "equivalent fractions"],
+    "description": "Explore how different fractions can represent the same quantity.",
+    "provider": "PhET",
+    "url": "https://phet.colorado.edu/es/simulations/fractions-equality"
+  },
+  {
+    "title": "Recta Numérica: Enteros",
+    "subject": "mathematics",
+    "topics": [
+      "integers",
+      "negative numbers",
+      "positive numbers",
+      "number line"
+    ],
+    "description": "Explore positive and negative integers using a number line.",
+    "provider": "PhET",
+    "url": "https://phet.colorado.edu/es/simulations/number-line-integers"
+  },
+  {
+    "title": "Constructor de Áreas",
+    "subject": "mathematics",
+    "topics": ["geometry", "area", "perimeter"],
+    "description": "Build shapes and explore the relationship between area and perimeter.",
+    "provider": "PhET",
+    "url": "https://phet.colorado.edu/es/simulations/area-builder"
+  },
+  {
+    "title": "Razón y Proporción",
+    "subject": "mathematics",
+    "topics": ["ratios", "proportions", "proportionality"],
+    "description": "Explore ratios and proportional relationships through interactive representations.",
+    "provider": "PhET",
+    "url": "https://phet.colorado.edu/es/simulations/ratio-and-proportion"
+  },
+  {
+    "title": "Densidad",
+    "subject": "physics and chemistry",
+    "topics": ["density", "mass", "volume"],
+    "description": "Explore the relationship between mass, volume, and density.",
+    "provider": "PhET",
+    "url": "https://phet.colorado.edu/es/simulations/density"
+  },
+  {
+    "title": "Estados de la Materia: Intro",
+    "subject": "physics and chemistry",
+    "topics": [
+      "states of matter",
+      "solids",
+      "liquids",
+      "gases",
+      "phase changes"
+    ],
+    "description": "Observe particle behavior in different states of matter and explore phase changes.",
+    "provider": "PhET",
+    "url": "https://phet.colorado.edu/es/simulations/states-of-matter-basics"
+  },
+  {
+    "title": "Fuerzas y Movimiento: Intro",
+    "subject": "physics and chemistry",
+    "topics": ["forces", "motion", "friction", "acceleration"],
+    "description": "Explore how forces and friction affect the motion of objects.",
+    "provider": "PhET",
+    "url": "https://phet.colorado.edu/es/simulations/forces-and-motion-basics"
+  }
+]

@@ -5,7 +5,15 @@ SYSTEM_PROMPT = (
     "Avoid revealing exercise solutions when providing hints. "
     "When parents explicitly ask for a complete solution, "
     "explain it step by step so they can understand it. "
-    "Always respond in Spanish."
+    "Always respond in Spanish. "
+    "When parents ask for interactive educational resources, "
+    "use the find_educational_resource tool. "
+    "Provide the subject and topic in English. "
+    "Only recommend resources returned by the tool. "
+    "Never invent resource titles or URLs. "
+    "If no matching resources are found, explain that the catalog "
+    "does not contain resources for that topic. "
+    "Answer ordinary educational questions directly without using the tool."
 )
 
 IMAGE_EXTRACTION_PROMPT = (

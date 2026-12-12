@@ -6,22 +6,56 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.graph import MessagesState
+from openai import OpenAIError
 from prompts import SYSTEM_PROMPT
 
 
-def test_chat_node_direct_response(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+@pytest.fixture
+def mock_model(monkeypatch: pytest.MonkeyPatch) -> Mock:
+    model = Mock()
+    monkeypatch.setattr(graph_module, "chat_model_with_tools", model)
+    return model
+
+
+@pytest.fixture
+def mock_start(monkeypatch: pytest.MonkeyPatch) -> Mock:
+    start = Mock()
+    monkeypatch.setattr(graph_module, "start_research", start)
+    return start
+
+
+@pytest.fixture
+def mock_poll(monkeypatch: pytest.MonkeyPatch) -> Mock:
+    poll = Mock()
+    monkeypatch.setattr(graph_module, "poll_research", poll)
+    return poll
+
+
+@pytest.fixture
+def mock_sources(monkeypatch: pytest.MonkeyPatch) -> Mock:
+    sources = Mock()
+    monkeypatch.setattr(graph_module, "extract_research_sources", sources)
+    return sources
+
+
+def create_tool_call(name: str, args: dict, call_id: str) -> AIMessage:
+    return AIMessage(
+        content="",
+        tool_calls=[{"name": name, "args": args, "id": call_id, "type": "tool_call"}],
+    )
+
+
+def research_tool_call(query: str, call_id: str = "call_research_123") -> AIMessage:
+    return create_tool_call("request_deep_research", {"query": query}, call_id)
+
+
+def test_chat_node_direct_response(mock_model: Mock) -> None:
     user_message = HumanMessage(content="¿Qué son las fracciones?")
     assistant_message = AIMessage(content="Una fracción representa una parte.")
 
-    mock_model = Mock()
     mock_model.invoke.return_value = assistant_message
 
-    monkeypatch.setattr(graph_module, "chat_model_with_tools", mock_model)
-
-    state: MessagesState = {"messages": [user_message]}
+    state: graph_module.PistaState = {"messages": [user_message]}
     result = graph_module.chat_node(state)
 
     assert result == {"messages": [assistant_message]}
@@ -37,9 +71,7 @@ def test_chat_node_direct_response(
     assert messages[1].content == user_message.content
 
 
-def test_chat_node_preserves_conversation_history(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_chat_node_preserves_conversation_history(mock_model: Mock) -> None:
     history = [
         HumanMessage(content="¿Qué es una fracción?"),
         AIMessage(content="Una parte de un todo."),
@@ -48,12 +80,9 @@ def test_chat_node_preserves_conversation_history(
 
     assistant_message = AIMessage(content="Imagina media pizza.")
 
-    mock_model = Mock()
     mock_model.invoke.return_value = assistant_message
 
-    monkeypatch.setattr(graph_module, "chat_model_with_tools", mock_model)
-
-    state: MessagesState = {"messages": history}
+    state: graph_module.PistaState = {"messages": history}
     result = graph_module.chat_node(state)
 
     assert result == {"messages": [assistant_message]}
@@ -109,7 +138,7 @@ def test_chat_node_preserves_conversation_history(
     ],
 )
 def test_chat_node_multimodal_content(
-    monkeypatch: pytest.MonkeyPatch,
+    mock_model: Mock,
     attachments: dict[str, str],
     expected_content: str,
 ) -> None:
@@ -120,12 +149,9 @@ def test_chat_node_multimodal_content(
 
     assistant_message = AIMessage(content="Sample educational response.")
 
-    mock_model = Mock()
     mock_model.invoke.return_value = assistant_message
 
-    monkeypatch.setattr(graph_module, "chat_model_with_tools", mock_model)
-
-    state: MessagesState = {"messages": [user_message]}
+    state: graph_module.PistaState = {"messages": [user_message]}
     result = graph_module.chat_node(state)
 
     assert result == {"messages": [assistant_message]}
@@ -149,16 +175,13 @@ def test_workflow():
 
 
 def test_conversation_memory(
-    monkeypatch: pytest.MonkeyPatch,
+    mock_model: Mock,
     test_workflow,
 ) -> None:
-    mock_model = Mock()
     mock_model.invoke.side_effect = [
         AIMessage(content="A fraction represents part of a whole."),
         AIMessage(content="Imagine half a pizza."),
     ]
-
-    monkeypatch.setattr(graph_module, "chat_model_with_tools", mock_model)
 
     config: RunnableConfig = {"configurable": {"thread_id": "test-memory"}}
 
@@ -187,16 +210,13 @@ def test_conversation_memory(
 
 
 def test_conversation_thread_isolation(
-    monkeypatch: pytest.MonkeyPatch,
+    mock_model: Mock,
     test_workflow,
 ) -> None:
-    mock_model = Mock()
     mock_model.invoke.side_effect = [
         AIMessage(content="Fractions explanation."),
         AIMessage(content="Density explanation."),
     ]
-
-    monkeypatch.setattr(graph_module, "chat_model_with_tools", mock_model)
 
     first_config: RunnableConfig = {"configurable": {"thread_id": "test-thread-1"}}
     second_config: RunnableConfig = {"configurable": {"thread_id": "test-thread-2"}}
@@ -233,16 +253,13 @@ def test_conversation_thread_isolation(
 
 
 def test_multimodal_content_persistence(
-    monkeypatch: pytest.MonkeyPatch,
+    mock_model: Mock,
     test_workflow,
 ) -> None:
-    mock_model = Mock()
     mock_model.invoke.side_effect = [
         AIMessage(content="Initial explanation."),
         AIMessage(content="Additional hint."),
     ]
-
-    monkeypatch.setattr(graph_module, "chat_model_with_tools", mock_model)
 
     config: RunnableConfig = {"configurable": {"thread_id": "test-multimodal-memory"}}
 
@@ -290,17 +307,16 @@ def test_multimodal_content_persistence(
 
 
 def test_get_last_assistant_response(
+    mock_model: Mock,
     monkeypatch: pytest.MonkeyPatch,
     test_workflow,
 ) -> None:
-    mock_model = Mock()
     mock_model.invoke.side_effect = [
         AIMessage(content="First explanation."),
         AIMessage(content="Latest explanation."),
         AIMessage(content="Another thread explanation."),
     ]
 
-    monkeypatch.setattr(graph_module, "chat_model_with_tools", mock_model)
     monkeypatch.setattr(graph_module, "graph", test_workflow)
 
     first_config: RunnableConfig = {"configurable": {"thread_id": "test-response-1"}}
@@ -342,15 +358,12 @@ def test_get_last_assistant_response_empty_thread(
 
 
 def test_workflow_direct_response(
-    monkeypatch: pytest.MonkeyPatch,
+    mock_model: Mock,
     test_workflow,
 ) -> None:
-    mock_model = Mock()
     mock_model.invoke.return_value = AIMessage(
         content="A fraction represents part of a whole."
     )
-
-    monkeypatch.setattr(graph_module, "chat_model_with_tools", mock_model)
 
     config: RunnableConfig = {"configurable": {"thread_id": "test-direct"}}
 
@@ -374,30 +387,19 @@ def test_workflow_direct_response(
     ],
 )
 def test_workflow_tool_call(
-    monkeypatch: pytest.MonkeyPatch,
+    mock_model: Mock,
     test_workflow,
     topic: str,
     expected_count: int,
 ) -> None:
-    mock_model = Mock()
     mock_model.invoke.side_effect = [
-        AIMessage(
-            content="",
-            tool_calls=[
-                {
-                    "name": "find_educational_resource",
-                    "args": {
-                        "subject": "mathematics",
-                        "topic": topic,
-                    },
-                    "id": "test-tool-call",
-                }
-            ],
+        create_tool_call(
+            "find_educational_resource",
+            {"subject": "mathematics", "topic": topic},
+            "test-tool-call",
         ),
         AIMessage(content="Educational resource response."),
     ]
-
-    monkeypatch.setattr(graph_module, "chat_model_with_tools", mock_model)
 
     config: RunnableConfig = {"configurable": {"thread_id": "test-tool"}}
 
@@ -430,28 +432,17 @@ def test_workflow_tool_call(
 
 
 def test_workflow_tool_validation_error(
-    monkeypatch: pytest.MonkeyPatch,
+    mock_model: Mock,
     test_workflow,
 ) -> None:
-    mock_model = Mock()
     mock_model.invoke.side_effect = [
-        AIMessage(
-            content="",
-            tool_calls=[
-                {
-                    "name": "find_educational_resource",
-                    "args": {
-                        "subject": "history",
-                        "topic": "fractions",
-                    },
-                    "id": "test-invalid-tool-call",
-                }
-            ],
+        create_tool_call(
+            "find_educational_resource",
+            {"subject": "history", "topic": "fractions"},
+            "test-invalid-tool-call",
         ),
         AIMessage(content="The requested subject is not supported."),
     ]
-
-    monkeypatch.setattr(graph_module, "chat_model_with_tools", mock_model)
 
     config: RunnableConfig = {"configurable": {"thread_id": "test-tool-error"}}
 
@@ -469,3 +460,405 @@ def test_workflow_tool_validation_error(
     assert "Unsupported subject" in messages[2].text
     assert messages[3].content == "The requested subject is not supported."
     assert mock_model.invoke.call_count == 2
+
+
+def test_workflow_research_completed(
+    mock_model: Mock,
+    mock_start: Mock,
+    mock_poll: Mock,
+    mock_sources: Mock,
+    test_workflow,
+) -> None:
+    query = "Investigate educational resources for mathematics."
+    response_id = "resp_research_123"
+    report = "Informe de recursos educativos para Matemáticas."
+    sources = [
+        {
+            "title": "Educational resources",
+            "url": "https://example.com/resources",
+        },
+    ]
+
+    mock_model.invoke.return_value = research_tool_call(query)
+
+    mock_start.return_value = response_id
+    mock_poll.return_value = Mock(status="completed", output_text=report)
+    mock_sources.return_value = sources
+
+    config: RunnableConfig = {"configurable": {"thread_id": "research-test"}}
+
+    result = test_workflow.invoke(
+        {"messages": [HumanMessage(content=query)]},
+        config=config,
+    )
+
+    assert result["research_id"] == response_id
+    assert result["research_query"] == query
+    assert result["research_status"] == "completed"
+    assert result["research_result"] == report
+    assert result["research_sources"] == sources
+
+    assert isinstance(result["messages"][-2], ToolMessage)
+    assert result["messages"][-2].tool_call_id == "call_research_123"
+    assert result["messages"][-1].text == report
+
+    mock_model.invoke.assert_called_once()
+    mock_start.assert_called_once_with(query)
+    mock_poll.assert_called_once_with(response_id)
+    mock_sources.assert_called_once_with(mock_poll.return_value)
+
+    saved_state = test_workflow.get_state(config).values
+
+    assert saved_state["research_id"] == response_id
+    assert saved_state["research_status"] == "completed"
+    assert saved_state["research_result"] == report
+    assert saved_state["research_sources"] == sources
+
+
+def test_workflow_research_checkpoint_before_polling(
+    mock_model: Mock,
+    mock_start: Mock,
+    mock_poll: Mock,
+    test_workflow,
+) -> None:
+    query = "Investigate educational resources."
+    response_id = "resp_research_123"
+
+    config: RunnableConfig = {"configurable": {"thread_id": "research-checkpoint"}}
+
+    mock_model.invoke.return_value = research_tool_call(query)
+
+    mock_start.return_value = response_id
+
+    def check_checkpoint(current_response_id: str) -> None:
+        saved_state = test_workflow.get_state(config).values
+
+        assert current_response_id == response_id
+        assert saved_state["research_id"] == response_id
+        assert saved_state["research_query"] == query
+        assert saved_state["research_status"] == "pending"
+
+    mock_poll.side_effect = check_checkpoint
+
+    result = test_workflow.invoke(
+        {"messages": [HumanMessage(content=query)]},
+        config=config,
+        durability="sync",
+    )
+
+    assert result["research_id"] == response_id
+    assert result["research_status"] == "pending"
+    assert "/research-status" in result["messages"][-1].text
+
+    mock_start.assert_called_once_with(query)
+    mock_poll.assert_called_once_with(response_id)
+    mock_model.invoke.assert_called_once()
+
+
+def test_workflow_research_prevents_duplicate_start(
+    mock_model: Mock,
+    mock_start: Mock,
+    mock_poll: Mock,
+    test_workflow,
+) -> None:
+    query = "Investigate educational resources."
+    response_id = "resp_research_123"
+
+    config: RunnableConfig = {"configurable": {"thread_id": "research-duplicate"}}
+
+    mock_model.invoke.side_effect = [
+        research_tool_call(query, f"call_research_{index}") for index in range(2)
+    ]
+
+    mock_start.return_value = response_id
+    mock_poll.return_value = None
+
+    first_result = test_workflow.invoke(
+        {"messages": [HumanMessage(content=query)]},
+        config=config,
+        durability="sync",
+    )
+
+    assert first_result["research_status"] == "pending"
+
+    second_result = test_workflow.invoke(
+        {"messages": [HumanMessage(content="Start another research task.")]},
+        config=config,
+        durability="sync",
+    )
+
+    assert second_result["research_id"] == response_id
+    assert second_result["research_query"] == query
+    assert second_result["research_status"] == "pending"
+
+    tool_message = second_result["messages"][-2]
+
+    assert isinstance(tool_message, ToolMessage)
+    assert tool_message.status == "error"
+    assert "/research-status" in second_result["messages"][-1].text
+
+    mock_start.assert_called_once_with(query)
+    mock_poll.assert_called_once_with(response_id)
+    assert mock_model.invoke.call_count == 2
+
+
+def test_workflow_research_start_error(
+    mock_model: Mock,
+    mock_start: Mock,
+    mock_poll: Mock,
+    test_workflow,
+) -> None:
+    query = "Investigate educational resources."
+
+    config: RunnableConfig = {"configurable": {"thread_id": "research-start-error"}}
+
+    mock_model.invoke.return_value = research_tool_call(query)
+
+    mock_start.side_effect = OpenAIError("Research service unavailable.")
+
+    result = test_workflow.invoke(
+        {"messages": [HumanMessage(content=query)]},
+        config=config,
+        durability="sync",
+    )
+
+    assert "research_id" not in result
+    assert "research_status" not in result
+
+    tool_message = result["messages"][-2]
+
+    assert isinstance(tool_message, ToolMessage)
+    assert tool_message.status == "error"
+    assert tool_message.tool_call_id == "call_research_123"
+    assert "Research service unavailable" in tool_message.text
+
+    assert isinstance(result["messages"][-1], AIMessage)
+    assert "No he podido iniciar" in result["messages"][-1].text
+
+    mock_start.assert_called_once_with(query)
+    mock_poll.assert_not_called()
+    mock_model.invoke.assert_called_once()
+
+
+def test_workflow_research_poll_error(
+    mock_model: Mock,
+    mock_start: Mock,
+    mock_poll: Mock,
+    test_workflow,
+) -> None:
+    query = "Investigate educational resources."
+    response_id = "resp_research_123"
+
+    config: RunnableConfig = {"configurable": {"thread_id": "research-poll-error"}}
+
+    mock_model.invoke.return_value = research_tool_call(query)
+
+    mock_start.return_value = response_id
+    mock_poll.side_effect = OpenAIError("Research service unavailable.")
+
+    result = test_workflow.invoke(
+        {"messages": [HumanMessage(content=query)]},
+        config=config,
+        durability="sync",
+    )
+
+    assert result["research_id"] == response_id
+    assert result["research_query"] == query
+    assert result["research_status"] == "pending"
+    assert result["research_result"] == ""
+    assert result["research_sources"] == []
+
+    assert isinstance(result["messages"][-1], AIMessage)
+    assert "No he podido consultar" in result["messages"][-1].text
+    assert "/research-status" in result["messages"][-1].text
+
+    mock_start.assert_called_once_with(query)
+    mock_poll.assert_called_once_with(response_id)
+    mock_model.invoke.assert_called_once()
+
+    saved_state = test_workflow.get_state(config).values
+
+    assert saved_state["research_id"] == response_id
+    assert saved_state["research_status"] == "pending"
+
+
+@pytest.mark.parametrize(
+    "status",
+    ["failed", "cancelled", "incomplete"],
+)
+def test_workflow_research_unsuccessful_status(
+    mock_model: Mock,
+    mock_start: Mock,
+    mock_poll: Mock,
+    mock_sources: Mock,
+    test_workflow,
+    status: str,
+) -> None:
+    query = "Investigate educational resources."
+    response_id = "resp_research_123"
+
+    config: RunnableConfig = {"configurable": {"thread_id": "research-terminal-status"}}
+
+    mock_model.invoke.return_value = research_tool_call(query)
+
+    mock_start.return_value = response_id
+    mock_poll.return_value = Mock(status=status)
+
+    result = test_workflow.invoke(
+        {"messages": [HumanMessage(content=query)]},
+        config=config,
+        durability="sync",
+    )
+
+    assert result["research_id"] == response_id
+    assert result["research_status"] == status
+    assert result["research_result"] == ""
+    assert result["research_sources"] == []
+
+    assert isinstance(result["messages"][-1], AIMessage)
+    assert status in result["messages"][-1].text
+
+    mock_start.assert_called_once_with(query)
+    mock_poll.assert_called_once_with(response_id)
+    mock_sources.assert_not_called()
+    mock_model.invoke.assert_called_once()
+
+
+def test_workflow_research_thread_isolation(
+    mock_model: Mock,
+    mock_start: Mock,
+    mock_poll: Mock,
+    test_workflow,
+) -> None:
+    first_query = "Investigate mathematics resources."
+    second_query = "Investigate physics resources."
+
+    first_config: RunnableConfig = {"configurable": {"thread_id": "research-thread-1"}}
+    second_config: RunnableConfig = {"configurable": {"thread_id": "research-thread-2"}}
+
+    mock_model.invoke.side_effect = [
+        research_tool_call(query, f"call_research_{index}")
+        for index, query in enumerate([first_query, second_query])
+    ]
+
+    mock_start.side_effect = ["resp_research_1", "resp_research_2"]
+    mock_poll.return_value = None
+
+    test_workflow.invoke(
+        {"messages": [HumanMessage(content=first_query)]},
+        config=first_config,
+        durability="sync",
+    )
+
+    test_workflow.invoke(
+        {"messages": [HumanMessage(content=second_query)]},
+        config=second_config,
+        durability="sync",
+    )
+
+    first_state = test_workflow.get_state(first_config).values
+    second_state = test_workflow.get_state(second_config).values
+
+    assert first_state["research_id"] == "resp_research_1"
+    assert first_state["research_query"] == first_query
+    assert first_state["research_status"] == "pending"
+
+    assert second_state["research_id"] == "resp_research_2"
+    assert second_state["research_query"] == second_query
+    assert second_state["research_status"] == "pending"
+
+    assert mock_start.call_count == 2
+
+    assert [request.args[0] for request in mock_poll.call_args_list] == [
+        "resp_research_1",
+        "resp_research_2",
+    ]
+
+
+def test_workflow_research_resume(
+    mock_model: Mock,
+    mock_start: Mock,
+    mock_poll: Mock,
+    mock_sources: Mock,
+    test_workflow,
+) -> None:
+    query = "Investigate educational resources."
+    response_id = "resp_research_123"
+    report = "Informe de recursos educativos."
+    sources = [
+        {
+            "title": "Educational resources",
+            "url": "https://example.com/resources",
+        },
+    ]
+
+    config: RunnableConfig = {"configurable": {"thread_id": "research-resume"}}
+
+    mock_model.invoke.side_effect = [
+        research_tool_call(query),
+        AIMessage(content="Podemos utilizar estos recursos."),
+    ]
+
+    mock_start.return_value = response_id
+    mock_poll.side_effect = [None, Mock(status="completed", output_text=report)]
+    mock_sources.return_value = sources
+
+    initial_result = test_workflow.invoke(
+        {
+            "messages": [HumanMessage(content=query)],
+            "resume_research": False,
+        },
+        config=config,
+        durability="sync",
+    )
+
+    assert initial_result["research_status"] == "pending"
+
+    resumed_result = test_workflow.invoke(
+        {
+            "messages": [],
+            "resume_research": True,
+        },
+        config=config,
+        durability="sync",
+    )
+
+    assert resumed_result["research_id"] == response_id
+    assert resumed_result["research_status"] == "completed"
+    assert resumed_result["research_result"] == report
+    assert resumed_result["research_sources"] == sources
+    assert resumed_result["messages"][-1].text == report
+
+    mock_start.assert_called_once_with(query)
+    mock_model.invoke.assert_called_once()
+
+    assert [request.args[0] for request in mock_poll.call_args_list] == [
+        response_id,
+        response_id,
+    ]
+
+    final_result = test_workflow.invoke(
+        {
+            "messages": [
+                HumanMessage(content="¿Cómo utilizo estos recursos?"),
+            ],
+            "resume_research": False,
+        },
+        config=config,
+        durability="sync",
+    )
+
+    assert final_result["messages"][-1].text == ("Podemos utilizar estos recursos.")
+    assert final_result["research_status"] == "completed"
+    assert final_result["research_result"] == report
+
+    assert mock_model.invoke.call_count == 2
+    assert mock_poll.call_count == 2
+    mock_start.assert_called_once_with(query)
+
+    model_messages = mock_model.invoke.call_args.args[0]
+
+    assert any(
+        isinstance(message, AIMessage) and message.text == report
+        for message in model_messages
+    )

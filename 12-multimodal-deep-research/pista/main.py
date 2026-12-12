@@ -24,6 +24,7 @@ def main() -> None:
     print("Usa '/image <path>' para adjuntar una imagen.")
     print("Usa '/audio <path>' para adjuntar un audio.")
     print("Usa '/tts' para generar un audio de la última respuesta.")
+    print("/research-status: consultar la investigación del hilo actual.")
 
     while True:
         user_input = input(f"\n[{thread_id}] Tú: ").strip()
@@ -103,6 +104,40 @@ def main() -> None:
             print(f"Audio generado: {output_path}")
             continue
 
+        if user_input == "/research-status":
+            config: RunnableConfig = {
+                "configurable": {"thread_id": thread_id},
+            }
+
+            state = graph.get_state(config).values
+            research_status = state.get("research_status")
+
+            if research_status is None:
+                print("No hay ninguna investigación en este hilo.")
+                continue
+
+            if research_status == "completed":
+                print(f"\nPista: {state['research_result']}")
+                continue
+
+            if research_status != "pending":
+                print(f"Estado de la investigación: {research_status}.")
+                continue
+
+            print("Consultando la investigación pendiente...")
+
+            result = graph.invoke(
+                {
+                    "messages": [],
+                    "resume_research": True,
+                },
+                config=config,
+                durability="sync",
+            )
+
+            print(f"\nPista: {result['messages'][-1].text}")
+            continue
+
         config: RunnableConfig = {"configurable": {"thread_id": thread_id}}
 
         additional_kwargs: dict[str, str] = {}
@@ -120,8 +155,12 @@ def main() -> None:
         )
 
         result = graph.invoke(
-            {"messages": [message]},
+            {
+                "messages": [message],
+                "resume_research": False,
+            },
             config=config,
+            durability="sync",
         )
 
         pending_image = None

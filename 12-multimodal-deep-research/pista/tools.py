@@ -37,3 +37,22 @@ def find_educational_resource(
         for resource in resources
         if resource["subject"] == subject and topic in resource["topics"]
     ]
+
+
+@tool
+def request_deep_research(query: str) -> str:
+    """Request an in-depth investigation using external web sources.
+
+    Use this tool when the user explicitly requests comprehensive
+    research, analysis, or a detailed report supported by web sources.
+
+    Args:
+        query: Detailed research question, including relevant context
+            and requirements from the conversation.
+    """
+    query = query.strip()
+
+    if not query:
+        raise ValueError("Research query cannot be empty.")
+
+    return query

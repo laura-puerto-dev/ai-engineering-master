@@ -6,6 +6,11 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
 
+def run_main(monkeypatch: pytest.MonkeyPatch, commands: list[str]) -> None:
+    monkeypatch.setattr("builtins.input", Mock(side_effect=commands))
+    main_module.main()
+
+
 @pytest.fixture
 def mock_graph(monkeypatch: pytest.MonkeyPatch) -> Mock:
     workflow = Mock()
@@ -21,12 +26,7 @@ def test_main_basic_conversation(
     mock_graph: Mock,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.setattr(
-        "builtins.input",
-        Mock(side_effect=["What is a fraction?", "exit"]),
-    )
-
-    main_module.main()
+    run_main(monkeypatch, ["What is a fraction?", "exit"])
 
     mock_graph.invoke.assert_called_once()
 
@@ -47,12 +47,7 @@ def test_main_ignores_empty_input(
     monkeypatch: pytest.MonkeyPatch,
     mock_graph: Mock,
 ) -> None:
-    monkeypatch.setattr(
-        "builtins.input",
-        Mock(side_effect=["", "   ", "EXIT"]),
-    )
-
-    main_module.main()
+    run_main(monkeypatch, ["", "   ", "EXIT"])
 
     mock_graph.invoke.assert_not_called()
 
@@ -62,21 +57,17 @@ def test_main_switches_thread(
     mock_graph: Mock,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.setattr(
-        "builtins.input",
-        Mock(
-            side_effect=[
-                "Explain fractions.",
-                "/thread pista-002",
-                "Explain density.",
-                "/thread pista-001",
-                "Give me another example.",
-                "exit",
-            ]
-        ),
+    run_main(
+        monkeypatch,
+        [
+            "Explain fractions.",
+            "/thread pista-002",
+            "Explain density.",
+            "/thread pista-001",
+            "Give me another example.",
+            "exit",
+        ],
     )
-
-    main_module.main()
 
     assert mock_graph.invoke.call_count == 3
 
@@ -97,12 +88,7 @@ def test_main_rejects_empty_thread_id(
     mock_graph: Mock,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.setattr(
-        "builtins.input",
-        Mock(side_effect=["/thread", "Explain fractions.", "exit"]),
-    )
-
-    main_module.main()
+    run_main(monkeypatch, ["/thread", "Explain fractions.", "exit"])
 
     mock_graph.invoke.assert_called_once()
 
@@ -135,20 +121,16 @@ def test_main_multimodal_input(
     monkeypatch.setattr(main_module, "transcribe_audio", mock_transcribe)
     monkeypatch.setattr(main_module, "validate_audio", mock_validate)
 
-    monkeypatch.setattr(
-        "builtins.input",
-        Mock(
-            side_effect=[
-                f"/image {image_path}",
-                f"/audio {audio_path}",
-                "Help me explain this exercise.",
-                "Give me another hint.",
-                "exit",
-            ]
-        ),
+    run_main(
+        monkeypatch,
+        [
+            f"/image {image_path}",
+            f"/audio {audio_path}",
+            "Help me explain this exercise.",
+            "Give me another hint.",
+            "exit",
+        ],
     )
-
-    main_module.main()
 
     mock_validate.assert_called_once_with(audio_path)
     mock_extract.assert_called_once_with(image_path)
@@ -189,18 +171,7 @@ def test_main_rejects_missing_image(
     mock_extract = Mock()
     monkeypatch.setattr(main_module, "extract_image_text", mock_extract)
 
-    monkeypatch.setattr(
-        "builtins.input",
-        Mock(
-            side_effect=[
-                f"/image {image_path}",
-                "Explain fractions.",
-                "exit",
-            ]
-        ),
-    )
-
-    main_module.main()
+    run_main(monkeypatch, [f"/image {image_path}", "Explain fractions.", "exit"])
 
     mock_extract.assert_not_called()
     mock_graph.invoke.assert_called_once()
@@ -228,18 +199,7 @@ def test_main_rejects_invalid_audio(
     monkeypatch.setattr(main_module, "validate_audio", mock_validate)
     monkeypatch.setattr(main_module, "transcribe_audio", mock_transcribe)
 
-    monkeypatch.setattr(
-        "builtins.input",
-        Mock(
-            side_effect=[
-                f"/audio {audio_path}",
-                "Explain fractions.",
-                "exit",
-            ]
-        ),
-    )
-
-    main_module.main()
+    run_main(monkeypatch, [f"/audio {audio_path}", "Explain fractions.", "exit"])
 
     mock_validate.assert_called_once_with(audio_path)
     mock_transcribe.assert_not_called()
@@ -273,22 +233,18 @@ def test_main_clears_attachments_on_thread_switch(
     monkeypatch.setattr(main_module, "transcribe_audio", mock_transcribe)
     monkeypatch.setattr(main_module, "validate_audio", mock_validate)
 
-    monkeypatch.setattr(
-        "builtins.input",
-        Mock(
-            side_effect=[
-                f"/image {image_path}",
-                f"/audio {audio_path}",
-                "/thread pista-002",
-                "Explain density.",
-                "/thread pista-001",
-                "Explain fractions.",
-                "exit",
-            ]
-        ),
+    run_main(
+        monkeypatch,
+        [
+            f"/image {image_path}",
+            f"/audio {audio_path}",
+            "/thread pista-002",
+            "Explain density.",
+            "/thread pista-001",
+            "Explain fractions.",
+            "exit",
+        ],
     )
-
-    main_module.main()
 
     mock_validate.assert_called_once_with(audio_path)
     mock_extract.assert_not_called()
@@ -326,12 +282,7 @@ def test_main_generates_audio(
     monkeypatch.setattr(main_module, "prepare_audio_text", mock_prepare)
     monkeypatch.setattr(main_module, "generate_audio", mock_generate)
 
-    monkeypatch.setattr(
-        "builtins.input",
-        Mock(side_effect=["/thread pista-002", "/tts", "exit"]),
-    )
-
-    main_module.main()
+    run_main(monkeypatch, ["/thread pista-002", "/tts", "exit"])
 
     mock_last_response.assert_called_once_with("pista-002")
     mock_prepare.assert_called_once_with("Full educational response.")
@@ -363,12 +314,7 @@ def test_main_tts_without_previous_response(
     monkeypatch.setattr(main_module, "prepare_audio_text", mock_prepare)
     monkeypatch.setattr(main_module, "generate_audio", mock_generate)
 
-    monkeypatch.setattr(
-        "builtins.input",
-        Mock(side_effect=["/tts", "exit"]),
-    )
-
-    main_module.main()
+    run_main(monkeypatch, ["/tts", "exit"])
 
     mock_last_response.assert_called_once_with("pista-001")
     mock_prepare.assert_not_called()
@@ -396,19 +342,15 @@ def test_main_tts_error_preserves_conversation(
     monkeypatch.setattr(main_module, "prepare_audio_text", mock_prepare)
     monkeypatch.setattr(main_module, "generate_audio", mock_generate)
 
-    monkeypatch.setattr(
-        "builtins.input",
-        Mock(
-            side_effect=[
-                "/thread pista-002",
-                "/tts",
-                "Give me another example.",
-                "exit",
-            ]
-        ),
+    run_main(
+        monkeypatch,
+        [
+            "/thread pista-002",
+            "/tts",
+            "Give me another example.",
+            "exit",
+        ],
     )
-
-    main_module.main()
 
     mock_last_response.assert_called_once_with("pista-002")
     mock_prepare.assert_called_once_with("Previous response.")

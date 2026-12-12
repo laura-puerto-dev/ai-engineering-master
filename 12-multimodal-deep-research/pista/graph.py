@@ -164,12 +164,15 @@ def poll_research_node(state: PistaState) -> dict:
         }
 
     if response.status == "completed":
+        result = response.output_text
+        sources = extract_research_sources(response)
+
         return {
             "research_status": "completed",
-            "research_result": response.output_text,
-            "research_sources": extract_research_sources(response),
+            "research_result": result,
+            "research_sources": sources,
             "messages": [
-                AIMessage(content=response.output_text),
+                AIMessage(content=result),
             ],
         }
 

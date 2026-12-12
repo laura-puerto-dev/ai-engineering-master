@@ -11,6 +11,7 @@ from multimodal import (
     validate_audio,
 )
 from openai import OpenAIError
+from research import save_research_result
 from websockets.exceptions import WebSocketException
 
 
@@ -78,6 +79,9 @@ def handle_research_status(thread_id: str) -> None:
 
     print(f"\nPista: {result['messages'][-1].text}")
 
+    if result.get("research_status") == "completed":
+        persist_research_result(thread_id)
+
 
 def process_message(
     user_input: str,
@@ -101,6 +105,8 @@ def process_message(
         additional_kwargs=additional_kwargs,
     )
 
+    previous_research_id = graph.get_state(config).values.get("research_id")
+
     result = graph.invoke(
         {
             "messages": [message],
@@ -110,7 +116,37 @@ def process_message(
         durability="sync",
     )
 
+    if (
+        result.get("research_status") == "completed"
+        and result.get("research_id") != previous_research_id
+    ):
+        persist_research_result(thread_id)
+
     return result["messages"][-1].text
+
+
+def persist_research_result(thread_id: str) -> None:
+    """Persist the completed research result for the current thread."""
+    config: RunnableConfig = {
+        "configurable": {"thread_id": thread_id},
+    }
+    state = graph.get_state(config).values
+
+    if state.get("research_status") != "completed":
+        return
+
+    try:
+        save_research_result(
+            response_id=state["research_id"],
+            query=state["research_query"],
+            result=state["research_result"],
+            sources=state["research_sources"],
+        )
+    except OSError as exc:
+        print(f"Error al guardar la investigación: {exc}")
+        return
+
+    print("Investigación guardada: outputs/research.json")
 
 
 def main() -> None:

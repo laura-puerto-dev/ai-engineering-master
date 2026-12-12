@@ -1,0 +1,8 @@
+# Trained LoRA adapter
+/erp-incident-adapter/
+
+# Training artifacts
+/outputs/
+
+# Local archives
+/*.zip

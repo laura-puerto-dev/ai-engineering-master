@@ -1,0 +1,74 @@
+{
+  "model_id": "Qwen/Qwen2.5-1.5B-Instruct",
+  "evaluation_type": "finetuned",
+  "seed": 42,
+  "generation_config": {
+    "max_new_tokens": 256,
+    "do_sample": false
+  },
+  "total_questions": 10,
+  "valid_responses": 10,
+  "format_compliance_rate": 100.0,
+  "results": [
+    {
+      "id": 1,
+      "question": "A foreign currency invoice cannot be posted because the exchange rate is missing.",
+      "response": "DIAGNOSIS:\nThe invoice contains an unsupported currency or lacks an established exchange rate.\nCHECKS:\n- Verify the currency on the invoice and related purchase order.\n- Review the configured exchange rates for the applicable currencies.\n- Check if the invoice was imported from a supported system.\nRECOMMENDED ACTION:\nCorrect the currency or obtain a valid exchange rate from the finance team before posting.",
+      "format_valid": true
+    },
+    {
+      "id": 2,
+      "question": "A customer payment has been recorded, but the corresponding invoice remains open.",
+      "response": "DIAGNOSIS:\nThe invoice may not yet be reconciled with the payment.\nCHECKS:\n- Verify the payment date and amount.\n- Review outstanding invoices and pending receipts.\n- Check the invoice reference and currency.\nRECOMMENDED ACTION:\nResolve the invoice reconciliation or request manual processing from the finance team if needed.",
+      "format_valid": true
+    },
+    {
+      "id": 3,
+      "question": "An inventory adjustment cannot be posted because the selected warehouse location is blocked.",
+      "response": "DIAGNOSIS:\nThe selected posting location may lack authorization or current availability.\nCHECKS:\n- Verify the authorized posting locations for the selected currency and company.\n- Review existing postings from the blocked location.\n- Check the physical presence of goods in the identified storage area.\nRECOMMENDED ACTION:\nCorrect the authorization or locate the physical items before completing the posting.",
+      "format_valid": true
+    },
+    {
+      "id": 4,
+      "question": "The same serial number appears on two different inventory receipts.",
+      "response": "DIAGNOSIS:\nDuplicate inventory records may exist.\nCHECKS:\n- Review previous and related inventory transactions.\n- Verify the physical presence of the goods.\n- Compare batch and lot numbers with existing records.\nRECOMMENDED ACTION:\nConfirm the accuracy of the identified duplicate before processing it.",
+      "format_valid": true
+    },
+    {
+      "id": 5,
+      "question": "A sales order has been delivered, but the system does not allow the remaining quantity to be invoiced.",
+      "response": "DIAGNOSIS:\nThe delivery and invoice quantities may differ due to configured accounting rules.\nCHECKS:\n- Review the delivery and invoice dates.\n- Verify the applicable accounting policy.\n- Check pending invoices and outstanding deliveries.\nRECOMMENDED ACTION:\nRequest approval from an authorized finance representative if the discrepancy is confirmed.",
+      "format_valid": true
+    },
+    {
+      "id": 6,
+      "question": "A purchase order cannot be created because the selected vendor is inactive.",
+      "response": "DIAGNOSIS:\nThe selected vendor is not active in the accounting system.\nCHECKS:\n- Verify the vendor's status in the accounting application.\n- Review recent vendor maintenance records.\n- Check the vendor reference and configuration.\nRECOMMENDED ACTION:\nActivate the correct vendor or contact the finance team for assistance.",
+      "format_valid": true
+    },
+    {
+      "id": 7,
+      "question": "An external API returns an HTTP 401 error when the ERP system attempts to send customer data.",
+      "response": "DIAGNOSIS:\nThe authentication credentials used by the ERP system may be incorrect or expired.\nCHECKS:\n- Verify the username and password provided by the external API.\n- Review recent login failures and access logs from the ERP system.\n- Confirm the permissions assigned to the user attempting the request.\nRECOMMENDED ACTION:\nCorrect the identified authentication issue before resending the request through authorized means.",
+      "format_valid": true
+    },
+    {
+      "id": 8,
+      "question": "A scheduled batch job remains in the waiting status and never starts processing.",
+      "response": "DIAGNOSIS:\nThe batch job may be stuck due to missing or incorrect execution configuration.\nCHECKS:\n- Verify the job's runtime parameters and permissions.\n- Review previous execution history and error logs.\n- Check for resource availability and dependency resolution.\nRECOMMENDED ACTION:\nResolve the identified issue and restart the job if allowed by the deployment configuration.",
+      "format_valid": true
+    },
+    {
+      "id": 9,
+      "question": "A user can view confidential financial reports that should not be accessible to their role.",
+      "response": "DIAGNOSIS:\nThe user may have been granted an unauthorized or misconfigured access right.\nCHECKS:\n- Review the assigned roles and permissions.\n- Verify recent changes to the security configuration.\n- Check for administrative accounts with elevated privileges.\nRECOMMENDED ACTION:\nContact the security team to request a review of the identified access.",
+      "format_valid": true
+    },
+    {
+      "id": 10,
+      "question": "Users are unable to log in to the ERP system after a recent application deployment.",
+      "response": "DIAGNOSIS:\nThe deployed application may be incompatible with existing user configurations or missing required dependencies.\nCHECKS:\n- Verify the deployed application version and runtime requirements.\n- Review user configuration files and permissions.\n- Check for missing dependencies and compatibility reports.\nRECOMMENDED ACTION:\nResolve the identified issues before allowing users to access the ERP system.",
+      "format_valid": true
+    }
+  ]
+}

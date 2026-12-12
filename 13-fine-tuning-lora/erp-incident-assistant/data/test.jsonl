@@ -1,0 +1,10 @@
+{"instruction": "A foreign currency invoice cannot be posted because the exchange rate is missing."}
+{"instruction": "A customer payment has been recorded, but the corresponding invoice remains open."}
+{"instruction": "An inventory adjustment cannot be posted because the selected warehouse location is blocked."}
+{"instruction": "The same serial number appears on two different inventory receipts."}
+{"instruction": "A sales order has been delivered, but the system does not allow the remaining quantity to be invoiced."}
+{"instruction": "A purchase order cannot be created because the selected vendor is inactive."}
+{"instruction": "An external API returns an HTTP 401 error when the ERP system attempts to send customer data."}
+{"instruction": "A scheduled batch job remains in the waiting status and never starts processing."}
+{"instruction": "A user can view confidential financial reports that should not be accessible to their role."}
+{"instruction": "Users are unable to log in to the ERP system after a recent application deployment."}

@@ -14,6 +14,105 @@ from openai import OpenAIError
 from websockets.exceptions import WebSocketException
 
 
+def handle_tts(thread_id: str) -> None:
+    last_response = get_last_assistant_response(thread_id)
+
+    if not last_response:
+        print("No hay ninguna respuesta para convertir en audio.")
+        return
+
+    print("Generando audio...")
+
+    try:
+        audio_text = prepare_audio_text(last_response)
+
+        output_path = Path("outputs/response.wav")
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+
+        generate_audio(audio_text, output_path)
+
+    except (
+        OpenAIError,
+        WebSocketException,
+        OSError,
+        ValueError,
+        RuntimeError,
+    ) as exc:
+        print(f"Error al generar el audio: {exc}")
+        return
+
+    print(f"\nPista (audio): {audio_text}")
+    print(f"Audio generado: {output_path}")
+
+
+def handle_research_status(thread_id: str) -> None:
+    config: RunnableConfig = {
+        "configurable": {"thread_id": thread_id},
+    }
+
+    state = graph.get_state(config).values
+    research_status = state.get("research_status")
+
+    if research_status is None:
+        print("No hay ninguna investigación en este hilo.")
+        return
+
+    if research_status == "completed":
+        print(f"\nPista: {state['research_result']}")
+        return
+
+    if research_status != "pending":
+        print(f"Estado de la investigación: {research_status}.")
+        return
+
+    print("Consultando la investigación pendiente...")
+
+    result = graph.invoke(
+        {
+            "messages": [],
+            "resume_research": True,
+        },
+        config=config,
+        durability="sync",
+    )
+
+    print(f"\nPista: {result['messages'][-1].text}")
+
+
+def process_message(
+    user_input: str,
+    thread_id: str,
+    pending_image: Path | None,
+    pending_audio: Path | None,
+) -> str:
+    config: RunnableConfig = {"configurable": {"thread_id": thread_id}}
+
+    additional_kwargs: dict[str, str] = {}
+    if pending_image is not None:
+        additional_kwargs["image_path"] = str(pending_image)
+        additional_kwargs["image_text"] = extract_image_text(pending_image)
+
+    if pending_audio is not None:
+        additional_kwargs["audio_path"] = str(pending_audio)
+        additional_kwargs["audio_text"] = transcribe_audio(pending_audio)
+
+    message = HumanMessage(
+        content=user_input,
+        additional_kwargs=additional_kwargs,
+    )
+
+    result = graph.invoke(
+        {
+            "messages": [message],
+            "resume_research": False,
+        },
+        config=config,
+        durability="sync",
+    )
+
+    return result["messages"][-1].text
+
+
 def main() -> None:
     thread_id = "pista-001"
     pending_image: Path | None = None
@@ -74,99 +173,22 @@ def main() -> None:
             continue
 
         if user_input == "/tts":
-            last_response = get_last_assistant_response(thread_id)
-
-            if not last_response:
-                print("No hay ninguna respuesta para convertir en audio.")
-                continue
-
-            print("Generando audio...")
-
-            try:
-                audio_text = prepare_audio_text(last_response)
-
-                output_path = Path("outputs/response.wav")
-                output_path.parent.mkdir(parents=True, exist_ok=True)
-
-                generate_audio(audio_text, output_path)
-
-            except (
-                OpenAIError,
-                WebSocketException,
-                OSError,
-                ValueError,
-                RuntimeError,
-            ) as exc:
-                print(f"Error al generar el audio: {exc}")
-                continue
-
-            print(f"\nPista (audio): {audio_text}")
-            print(f"Audio generado: {output_path}")
+            handle_tts(thread_id)
             continue
 
         if user_input == "/research-status":
-            config: RunnableConfig = {
-                "configurable": {"thread_id": thread_id},
-            }
-
-            state = graph.get_state(config).values
-            research_status = state.get("research_status")
-
-            if research_status is None:
-                print("No hay ninguna investigación en este hilo.")
-                continue
-
-            if research_status == "completed":
-                print(f"\nPista: {state['research_result']}")
-                continue
-
-            if research_status != "pending":
-                print(f"Estado de la investigación: {research_status}.")
-                continue
-
-            print("Consultando la investigación pendiente...")
-
-            result = graph.invoke(
-                {
-                    "messages": [],
-                    "resume_research": True,
-                },
-                config=config,
-                durability="sync",
-            )
-
-            print(f"\nPista: {result['messages'][-1].text}")
+            handle_research_status(thread_id)
             continue
 
-        config: RunnableConfig = {"configurable": {"thread_id": thread_id}}
-
-        additional_kwargs: dict[str, str] = {}
-        if pending_image is not None:
-            additional_kwargs["image_path"] = str(pending_image)
-            additional_kwargs["image_text"] = extract_image_text(pending_image)
-
-        if pending_audio is not None:
-            additional_kwargs["audio_path"] = str(pending_audio)
-            additional_kwargs["audio_text"] = transcribe_audio(pending_audio)
-
-        message = HumanMessage(
-            content=user_input,
-            additional_kwargs=additional_kwargs,
-        )
-
-        result = graph.invoke(
-            {
-                "messages": [message],
-                "resume_research": False,
-            },
-            config=config,
-            durability="sync",
+        assistant_response = process_message(
+            user_input,
+            thread_id,
+            pending_image,
+            pending_audio,
         )
 
         pending_image = None
         pending_audio = None
-
-        assistant_response = result["messages"][-1].text
 
         print(f"\nPista: {assistant_response}")
 

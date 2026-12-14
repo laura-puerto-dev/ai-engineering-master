@@ -44,6 +44,84 @@ The planned workflow includes deterministic validation, human-in-the-loop approv
 | Code quality | Ruff |
 | Observability (planned) | Langfuse |
 
+
+## Getting Started
+
+### Prerequisites
+
+- Python 3.12
+- uv
+- Docker and Docker Compose
+
+### Installation
+
+Install the project dependencies:
+
+```bash
+uv sync
+```
+
+Create a local `.env` file from `.env.example` and adjust the configuration if needed.
+
+### Database
+
+Start the PostgreSQL container:
+
+```bash
+docker compose up -d
+```
+
+Check the database container status:
+
+```bash
+docker compose ps
+```
+
+PostgreSQL uses a persistent Docker volume to preserve data between container restarts.
+
+Stop the database container:
+
+```bash
+docker compose stop
+```
+
+### Testing
+
+Run all tests:
+
+```bash
+uv run pytest
+```
+
+Run integration tests:
+
+```bash
+uv run pytest -m integration
+```
+
+Run tests that do not require external services:
+
+```bash
+uv run pytest -m "not integration"
+```
+
+Integration tests require a running PostgreSQL instance.
+
+### Code Quality
+
+Check linting:
+
+```bash
+uv run ruff check .
+```
+
+Check formatting:
+
+```bash
+uv run ruff format --check .
+```
+
+
 ## Project Status
 
 🚧 Under active development.

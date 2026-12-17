@@ -45,6 +45,35 @@ The planned workflow includes deterministic validation, human-in-the-loop approv
 | Observability (planned) | Langfuse |
 
 
+## Database Design
+
+FreightOps AI uses PostgreSQL as the persistence layer for a simulated Transportation Management System (TMS).
+
+The database schema is defined in a standalone SQL resource (`src/freightops_ai/data/sql/schema.sql`) and initialized through Python using Psycopg.
+
+| Table | Purpose |
+|---|---|
+| `vehicles` | Vehicle availability, capacity, refrigeration capabilities, and location. |
+| `shipments` | Shipment details, vehicle assignments, status, and delivery schedules. |
+| `shipment_events` | Chronological history of shipment-related events. |
+| `delivery_constraints` | Authorized delivery windows and appointment requirements. |
+| `shipment_exceptions` | Operational incidents, severity, status, and resolution information. |
+| `action_audit_log` | Proposed actions, human review decisions, execution results, and idempotency keys. |
+
+The schema incorporates several data integrity mechanisms:
+
+- Foreign keys and composite foreign keys to maintain referential consistency.
+- Check constraints to enforce valid statuses, positive weights, and temporal consistency.
+- A partial unique index to prevent multiple active shipments from being assigned to the same vehicle.
+- JSONB fields for action parameters and execution results.
+- Unique idempotency keys to prevent duplicate action records.
+- Indexes supporting shipment investigation and action history queries.
+
+The action audit model is designed to support future human-in-the-loop approval and controlled execution of operational actions.
+
+Business-level validation, action state transitions, and transactional execution will be implemented in subsequent development phases.
+
+
 ## Getting Started
 
 ### Prerequisites
@@ -71,15 +100,23 @@ Start the PostgreSQL container:
 docker compose up -d
 ```
 
-Check the database container status:
+Check that the database is running and healthy:
 
 ```bash
 docker compose ps
 ```
 
-PostgreSQL uses a persistent Docker volume to preserve data between container restarts.
+Initialize the database schema:
 
-Stop the database container:
+```bash
+uv run python -m freightops_ai.data.database
+```
+
+The initialization process creates the required tables, constraints, and indexes. It can be safely repeated without recreating existing tables or deleting data.
+
+PostgreSQL data is persisted in a Docker named volume.
+
+To stop the database without removing its data:
 
 ```bash
 docker compose stop
@@ -87,25 +124,33 @@ docker compose stop
 
 ### Testing
 
-Run all tests:
+The project currently includes **74 passing integration tests** covering database connectivity, schema initialization, and data integrity across all six tables.
+
+Integration tests run against a dedicated PostgreSQL database (`freightops_test`), isolated from the development database.
+
+The test database is automatically created when needed. The PostgreSQL container must be running, and the configured database user must have permission to create databases.
+
+Database integrity tests use transaction rollback to isolate test data and prevent changes from persisting between tests.
+
+Run the complete test suite:
 
 ```bash
 uv run pytest
 ```
 
-Run integration tests:
+Run integration tests only:
 
 ```bash
 uv run pytest -m integration
 ```
 
-Run tests that do not require external services:
+Run non-integration tests only:
 
 ```bash
 uv run pytest -m "not integration"
 ```
 
-Integration tests require a running PostgreSQL instance.
+Unit tests will be introduced as the application and agent components are implemented.
 
 ### Code Quality
 
@@ -128,6 +173,8 @@ uv run ruff format --check .
 
 - [x] Project definition
 - [x] Project setup
+- [x] PostgreSQL infrastructure and database schema
+- [x] Database integration tests and isolated test environment
 - [ ] Logistics data layer
 - [ ] Read-only agent tools
 - [ ] Shipment Investigator agent

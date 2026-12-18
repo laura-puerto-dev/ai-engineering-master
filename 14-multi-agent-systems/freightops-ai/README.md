@@ -10,7 +10,7 @@ The project simulates a Transportation Management System (TMS) using synthetic o
 
 ## Key Features
 
-- **Implemented:** PostgreSQL schema, synthetic logistics scenarios, repeatable data seeding, and isolated integration tests.
+- **Implemented:** PostgreSQL schema, synthetic logistics scenarios, repeatable data seeding, typed Pydantic models, a read-only data repository with filtered and paginated vehicle search, and isolated integration tests.
 - **Planned:** tool-based investigation, evidence-based resolution planning, deterministic action validation, human approval, controlled execution, and agent evaluation.
 
 ## Planned Architecture
@@ -89,12 +89,13 @@ docker compose stop
 
 ### Testing
 
-The project currently includes **95 passing integration tests** covering database connectivity, schema integrity, synthetic data seeding, preservation of operational changes, and functional consistency of all five shipment scenarios.
+The project currently includes **299 passing tests (165 unit tests and 134 integration tests)** covering data model validation, database connectivity, schema integrity, synthetic data seeding, scenario consistency, and repository queries.
 
 Integration tests require a running PostgreSQL instance and a database user with permission to create the dedicated test database (`freightops_test` by default).
 
 ```bash
 uv run pytest
+uv run pytest tests/unit
 uv run pytest -m integration
 ```
 
@@ -124,7 +125,7 @@ Under active development.
 - [x] PostgreSQL infrastructure and database schema
 - [x] Database integration tests and isolated test environment
 - [x] Synthetic logistics dataset and scenario validation
-- [ ] Logistics data layer
+- [x] Logistics data layer
 - [ ] Read-only agent tools
 - [ ] Shipment Investigator agent
 - [ ] Resolution Planner agent

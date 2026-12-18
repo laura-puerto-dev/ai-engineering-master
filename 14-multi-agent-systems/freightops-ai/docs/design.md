@@ -45,7 +45,7 @@ The MVP ends at the resolution report. The diagram describes the intended archit
 | PostgreSQL rather than SQLite | Realistic relational constraints and support for future transactional locking and concurrency; requires a running database service. |
 | Psycopg 3 without an ORM | Explicit SQL and transaction control; application code must manage queries and mappings. |
 | Standalone SQL resources | Keep schema and seed definitions separate from Python orchestration and package them with the application. |
-| Pydantic | Planned typed validation of agent outputs and action parameters. |
+| Pydantic | Implemented typed validation of database records; planned validation of agent outputs and action parameters. |
 | Docker Compose | Reproducible local PostgreSQL infrastructure with persistent storage. |
 | Deterministic validation and human approval | LLM proposals are not authorization or proof of operational validity. |
 | Langfuse (planned) | Observe agent execution and support future evaluation. |
@@ -100,6 +100,46 @@ Database constraints enforce basic consistency of review and execution fields. T
 - `reschedule_delivery`: update the planned delivery time within an authorized window, without rewriting the authorized constraints. Unverified appointment changes require human confirmation.
 
 Both actions will require approval and revalidation at execution time. Locking, transactional execution and idempotency handling are planned, not implemented. No exception-closing tool is planned initially.
+
+### 5.6 Data Access Layer
+
+`src/freightops_ai/data/models.py` defines typed Pydantic models for vehicles, shipments, shipment events, delivery constraints and shipment exceptions. Models preserve nullable fields, use `Decimal` for weights and capacities, timezone-aware datetimes for timestamps, and string enums for controlled values. Model validation mirrors relevant schema constraints without introducing additional operational rules.
+
+`src/freightops_ai/data/repository.py` provides synchronous, read-only functions using explicit SQL, parameterized values and Psycopg dictionary rows mapped to Pydantic models. Each function receives a connection from its caller and does not commit, roll back or close it. Database and model validation errors propagate to the caller.
+
+| Function | Return contract and ordering |
+|---|---|
+| `get_shipment` | Shipment or `None` if not found. |
+| `get_vehicle` | Vehicle or `None` if not found. |
+| `get_shipment_events` | Events ordered by `event_at DESC, event_id DESC`. |
+| `get_delivery_constraints` | Windows ordered by `window_start_at, window_end_at`. |
+| `get_shipment_exceptions` | All exception statuses, ordered by `detected_at DESC, exception_id DESC`. |
+| `search_vehicles` | Filtered vehicles ordered by `vehicle_id`, with limit/offset pagination. |
+
+Collection queries return an empty list when no records match. They do not distinguish an unknown shipment from an existing shipment without related records; callers can use `get_shipment` to check existence. Event ordering is deterministic but does not establish source reliability. Missing constraints or exceptions do not imply operational authorization or absence of problems.
+
+Vehicle search combines optional status, exact location, inclusive minimum capacity, refrigeration capability and active-assignment exclusion filters with `AND`. SQL fragments are composed using `psycopg.sql`, while filter values and pagination arguments remain bound parameters. `is_refrigerated=None` disables that filter; `False` explicitly selects non-refrigerated vehicles. Active assignments are excluded using `NOT EXISTS` for shipments in `PLANNED`, `IN_TRANSIT` or `ON_HOLD` status; historical assignments do not disqualify a vehicle.
+
+The default page size is 20 and the maximum is 100. Offsets must be non-negative and minimum capacity, when supplied, must be finite and positive. Filtering and pagination occur in PostgreSQL rather than in the agent. Search results are candidates, not authorization or a reservation; future write operations must revalidate compatibility and availability within the execution transaction.
+
+### 5.7 Query and Index Review
+
+After refreshing table statistics with `ANALYZE`, the 14 existing indexes were inspected through `pg_indexes`. Eight representative query configurations were reviewed using `EXPLAIN (ANALYZE, BUFFERS)` on the development dataset.
+
+| Query | Observed plan | Execution time (ms) |
+|---|---|---:|
+| Shipment by ID | Sequential scan | 0.006 |
+| Vehicle by ID | Sequential scan | 0.006 |
+| Shipment events | Sequential scan + sort | 0.049 |
+| Delivery constraints | Sequential scan + sort | 0.012 |
+| Shipment exceptions | Sequential scan + sort | 0.009 |
+| Vehicle pagination | Sequential scan + sort + limit | 0.055 |
+| Vehicle compatibility filters | Sequential scan + sort + limit | 0.029 |
+| Compatibility and active-assignment exclusion | Sequential scans + nested loop anti join + sort + limit | 0.020 / 0.013 |
+
+The optimizer selected sequential scans on the small tables. Final row estimates matched actual results for the reviewed queries, and sorts used in-memory quicksort. The full compatibility search returned one candidate. These are individual SQL execution measurements (two for the full compatibility query) with shared-buffer hits, not end-to-end timings or a scalability benchmark.
+
+All 14 indexes are retained without schema changes. Primary keys and the unique delivery-window index align with their respective queries. The event index supports filtering and partial ordering; the exception indexes support shipment filtering but not the complete chronological ordering. The partial unique active-assignment index enforces assignment integrity and is a potential access path for the anti join, although it was not selected in these plans. No additional vehicle-filter index is justified by the current workload. Future index changes should be evaluated against representative volumes and query patterns.
 
 ## 6. Synthetic Logistics Dataset
 
@@ -178,13 +218,17 @@ Coverage implemented so far:
 - Integrity constraints and referential consistency across all six tables.
 - Seed record counts, sequential repeatability and preservation of representative operational modifications.
 - Functional preconditions for all five scenarios.
+- Unit validation of typed data models, including nullable fields, enums, numeric values and temporal consistency.
+- Repository integration tests for record mapping, shipment isolation, deterministic ordering, empty results, filter combinations, active-assignment exclusion, pagination, parameter validation and representative SQL injection inputs.
 
-The full suite of 95 integration tests (74 existing tests and 21 seed tests) has passed. Scenario tests validate data, not agent behavior or actual action execution.
+The full suite of 299 tests (165 unit tests and 134 integration tests) has passed. Integration coverage includes 74 database and schema tests, 21 seed tests, and 39 repository tests. Scenario tests validate data, not agent behavior or actual action execution.
 
-During incremental development, run the affected test file. Before committing a completed phase, run the full suite and Ruff lint/format checks. Future tests will cover data access, tools, structured outputs, workflow execution, approval and transactional writes.
+During incremental development, run the affected test file. Before committing a completed phase, run the full suite and Ruff lint/format checks. Testing prioritizes behavior specific to each layer and avoids unnecessary duplication of schema and model validation. Future tests will cover tools, structured outputs, workflow execution, approval and transactional writes, with particular attention to concurrency, authorization and idempotency.
 
 ## 8. Limitations and Trade-offs
 
 The system is an educational simulation, not a production TMS. No real-time transport data, external authorization system, authenticated reviewer identity, production migrations, or production deployment is implemented. Database constraints are necessary but insufficient for operational safety.
+
+Vehicle pagination uses `LIMIT/OFFSET`: large offsets may be expensive, and concurrent data changes can cause duplicates or omissions across pages. Shipment-related collection queries currently retrieve all matching records; high-volume histories may require pagination, temporal filtering or aggregation before exposure to agents. Large-scale query performance and concurrent action execution have not been evaluated.
 
 Future evaluation will assess evidence grounding, tool selection, correct action proposals, escalation under uncertainty and appropriate no-action decisions. Observability and a possible single-agent comparison remain planned. No agent performance or production-readiness claims are made at this stage.

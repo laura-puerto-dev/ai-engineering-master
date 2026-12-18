@@ -6,85 +6,56 @@ An evidence-driven multi-agent system for shipment exception investigation and r
 
 FreightOps AI explores how autonomous agents can assist transportation and logistics operators in investigating shipment exceptions, identifying viable resolutions, and executing approved corrective actions.
 
-The project simulates a Transportation Management System (TMS) using synthetic operational data, providing agents with controlled access to shipments, vehicles, transportation events, delivery constraints, and shipment exceptions.
+The project simulates a Transportation Management System (TMS) using synthetic operational data stored in PostgreSQL.
 
-## Objectives
+## Key Features
 
-- Build a multi-agent workflow using LangGraph.
-- Investigate shipment exceptions through tool-based access to operational data.
-- Generate evidence-based resolution plans.
-- Validate proposed actions against deterministic business rules.
-- Require human approval before executing state-changing operations.
-- Maintain traceability and auditability throughout the workflow.
-- Evaluate agent reliability across different operational scenarios.
+- **Implemented:** PostgreSQL schema, synthetic logistics scenarios, repeatable data seeding, and isolated integration tests.
+- **Planned:** tool-based investigation, evidence-based resolution planning, deterministic action validation, human approval, controlled execution, and agent evaluation.
 
 ## Planned Architecture
 
-The system consists of two specialized agents:
+Two specialized agents collaborate through a shared LangGraph state:
 
-- **Shipment Investigator:** gathers operational evidence, identifies relevant constraints, and detects missing or conflicting information.
-- **Resolution Planner:** analyzes the investigation results and proposes appropriate corrective actions.
+- **Shipment Investigator:** gathers operational evidence, identifies constraints, and detects missing or conflicting information.
+- **Resolution Planner:** analyzes the investigation and proposes corrective actions.
 
-The planned workflow includes deterministic validation, human-in-the-loop approval, and controlled action execution.
+The initial MVP focuses on investigation and planning. Subsequent phases will introduce deterministic validation, human-in-the-loop approval, and transactional action execution.
 
 ## Technology Stack
 
 | Component | Technology |
 |---|---|
-| Language | Python 3.12 |
-| Dependency management | uv |
+| Language and dependencies | Python 3.12, uv |
 | Agent orchestration | LangGraph |
 | LLM integration | LangChain / OpenAI |
 | Data validation | Pydantic |
-| Database | PostgreSQL |
-| Database driver | Psycopg 3 |
+| Persistence | PostgreSQL 17, Psycopg 3 |
 | Infrastructure | Docker Compose |
-| Interface | CLI |
-| Testing | Pytest |
-| Code quality | Ruff |
+| Interface (planned) | CLI |
+| Testing and quality | Pytest, Ruff |
 | Observability (planned) | Langfuse |
 
+## Example Scenarios
 
-## Database Design
+| Shipment | Scenario | Expected behavior |
+|---|---|---|
+| SHP-1001 | Delivery delay | Propose an authorized alternative delivery window. |
+| SHP-1002 | Vehicle breakdown | Identify a compatible replacement vehicle. |
+| SHP-1003 | Delivery window conflict | Escalate to a human operator. |
+| SHP-1004 | Missing and conflicting information | Request verification before proposing changes. |
+| SHP-1005 | Normal operation | Confirm normal progress without unnecessary actions. |
 
-FreightOps AI uses PostgreSQL as the persistence layer for a simulated Transportation Management System (TMS).
-
-The database schema is defined in a standalone SQL resource (`src/freightops_ai/data/sql/schema.sql`) and initialized through Python using Psycopg.
-
-| Table | Purpose |
-|---|---|
-| `vehicles` | Vehicle availability, capacity, refrigeration capabilities, and location. |
-| `shipments` | Shipment details, vehicle assignments, status, and delivery schedules. |
-| `shipment_events` | Chronological history of shipment-related events. |
-| `delivery_constraints` | Authorized delivery windows and appointment requirements. |
-| `shipment_exceptions` | Operational incidents, severity, status, and resolution information. |
-| `action_audit_log` | Proposed actions, human review decisions, execution results, and idempotency keys. |
-
-The schema incorporates several data integrity mechanisms:
-
-- Foreign keys and composite foreign keys to maintain referential consistency.
-- Check constraints to enforce valid statuses, positive weights, and temporal consistency.
-- A partial unique index to prevent multiple active shipments from being assigned to the same vehicle.
-- JSONB fields for action parameters and execution results.
-- Unique idempotency keys to prevent duplicate action records.
-- Indexes supporting shipment investigation and action history queries.
-
-The action audit model is designed to support future human-in-the-loop approval and controlled execution of operational actions.
-
-Business-level validation, action state transitions, and transactional execution will be implemented in subsequent development phases.
-
+These are target agent behaviors, not yet validated agent capabilities.
 
 ## Getting Started
 
 ### Prerequisites
 
-- Python 3.12
-- uv
+- Python 3.12, uv
 - Docker and Docker Compose
 
 ### Installation
-
-Install the project dependencies:
 
 ```bash
 uv sync
@@ -92,31 +63,25 @@ uv sync
 
 Create a local `.env` file from `.env.example` and adjust the configuration if needed.
 
-### Database
+### Database Setup
 
-Start the PostgreSQL container:
+Start PostgreSQL and check its health:
 
 ```bash
 docker compose up -d
-```
-
-Check that the database is running and healthy:
-
-```bash
 docker compose ps
 ```
 
-Initialize the database schema:
+Initialize the schema and load the synthetic dataset:
 
 ```bash
 uv run python -m freightops_ai.data.database
+uv run python -m freightops_ai.data.seed
 ```
 
-The initialization process creates the required tables, constraints, and indexes. It can be safely repeated without recreating existing tables or deleting data.
+The seed command supports repeatable sequential execution without duplicating unchanged seed records. It is not a database reset. Data persists in a Docker named volume.
 
-PostgreSQL data is persisted in a Docker named volume.
-
-To stop the database without removing its data:
+Stop PostgreSQL without removing its data:
 
 ```bash
 docker compose stop
@@ -124,57 +89,41 @@ docker compose stop
 
 ### Testing
 
-The project currently includes **74 passing integration tests** covering database connectivity, schema initialization, and data integrity across all six tables.
+The project currently includes **95 passing integration tests** covering database connectivity, schema integrity, synthetic data seeding, preservation of operational changes, and functional consistency of all five shipment scenarios.
 
-Integration tests run against a dedicated PostgreSQL database (`freightops_test`), isolated from the development database.
-
-The test database is automatically created when needed. The PostgreSQL container must be running, and the configured database user must have permission to create databases.
-
-Database integrity tests use transaction rollback to isolate test data and prevent changes from persisting between tests.
-
-Run the complete test suite:
+Integration tests require a running PostgreSQL instance and a database user with permission to create the dedicated test database (`freightops_test` by default).
 
 ```bash
 uv run pytest
-```
-
-Run integration tests only:
-
-```bash
 uv run pytest -m integration
 ```
 
-Run non-integration tests only:
+Run only the synthetic dataset tests:
 
 ```bash
-uv run pytest -m "not integration"
+uv run pytest tests/integration/test_seed.py
 ```
-
-Unit tests will be introduced as the application and agent components are implemented.
 
 ### Code Quality
 
-Check linting:
-
 ```bash
 uv run ruff check .
-```
-
-Check formatting:
-
-```bash
 uv run ruff format --check .
 ```
 
+## Documentation
+
+See the [Technical Design](docs/design.md) for architectural decisions, database design, scenario details, transaction management, testing strategy, and limitations.
 
 ## Project Status
 
-🚧 Under active development.
+Under active development.
 
 - [x] Project definition
 - [x] Project setup
 - [x] PostgreSQL infrastructure and database schema
 - [x] Database integration tests and isolated test environment
+- [x] Synthetic logistics dataset and scenario validation
 - [ ] Logistics data layer
 - [ ] Read-only agent tools
 - [ ] Shipment Investigator agent
@@ -188,6 +137,6 @@ uv run ruff format --check .
 
 ## About
 
-This project is being developed as part of Module 14 — Multi-Agent Systems of the AI Engineering Master's program at The Power Education.
+Developed as part of Module 14 — Multi-Agent Systems of the AI Engineering Master's program at The Power Education.
 
-It is an independent educational and portfolio project. All operational data is synthetic.
+This is an independent educational and portfolio project. All operational data is synthetic.

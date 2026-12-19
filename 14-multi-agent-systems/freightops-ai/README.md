@@ -10,8 +10,8 @@ The project simulates a Transportation Management System (TMS) using synthetic o
 
 ## Key Features
 
-- **Implemented:** PostgreSQL schema, synthetic logistics scenarios, repeatable data seeding, typed Pydantic models, a read-only data repository with filtered and paginated vehicle search, and isolated integration tests.
-- **Planned:** tool-based investigation, evidence-based resolution planning, deterministic action validation, human approval, controlled execution, and agent evaluation.
+- **Implemented:** PostgreSQL schema, synthetic logistics scenarios, repeatable data seeding, typed Pydantic models, a read-only data repository with filtered and paginated vehicle search, six read-only agent tools with structured responses, and isolated integration tests.
+- **Planned:** autonomous tool-based investigation, evidence-based resolution planning, deterministic action validation, human approval, controlled execution, and agent evaluation.
 
 ## Planned Architecture
 
@@ -28,6 +28,7 @@ The initial MVP focuses on investigation and planning. Subsequent phases will in
 |---|---|
 | Language and dependencies | Python 3.12, uv |
 | Agent orchestration | LangGraph |
+| Agent tools | LangChain Core |
 | LLM integration | LangChain / OpenAI |
 | Data validation | Pydantic |
 | Persistence | PostgreSQL 17, Psycopg 3 |
@@ -46,7 +47,7 @@ The initial MVP focuses on investigation and planning. Subsequent phases will in
 | SHP-1004 | Missing and conflicting information | Request verification before proposing changes. |
 | SHP-1005 | Normal operation | Confirm normal progress without unnecessary actions. |
 
-These are target agent behaviors, not yet validated agent capabilities.
+All five scenarios have been manually validated at the tool level. These are target agent behaviors, not yet validated agent capabilities.
 
 ## Getting Started
 
@@ -89,7 +90,7 @@ docker compose stop
 
 ### Testing
 
-The project currently includes **299 passing tests (165 unit tests and 134 integration tests)** covering data model validation, database connectivity, schema integrity, synthetic data seeding, scenario consistency, and repository queries.
+The project currently includes **343 passing tests (194 unit tests and 149 integration tests)** covering data model validation, database connectivity, schema integrity, synthetic data seeding, scenario consistency, repository queries, tool input and response contracts, read-only transaction enforcement, error handling, and tool registration and schema conversion.
 
 Integration tests require a running PostgreSQL instance and a database user with permission to create the dedicated test database (`freightops_test` by default).
 
@@ -103,6 +104,12 @@ Run only the synthetic dataset tests:
 
 ```bash
 uv run pytest tests/integration/test_seed.py
+```
+
+Run only the agent tool tests:
+
+```bash
+uv run pytest tests/unit/test_tools.py tests/integration/test_read_tools.py
 ```
 
 ### Code Quality
@@ -126,7 +133,7 @@ Under active development.
 - [x] Database integration tests and isolated test environment
 - [x] Synthetic logistics dataset and scenario validation
 - [x] Logistics data layer
-- [ ] Read-only agent tools
+- [x] Read-only agent tools
 - [ ] Shipment Investigator agent
 - [ ] Resolution Planner agent
 - [ ] Multi-agent orchestration
